@@ -1,104 +1,76 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-class GigFireApp extends StatelessWidget {
-  const GigFireApp({super.key});
+import '../features/onboarding/domain/onboarding_preferences.dart';
+import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../features/settings/domain/theme_preferences.dart';
+import '../features/settings/presentation/bloc/theme_bloc.dart';
+import 'app_router.dart';
+import 'app_theme.dart';
 
-  static const _brandColor = Color(0xFFD34D2E);
+class GigFireApp extends StatefulWidget {
+  const GigFireApp({
+    required this.themePreferences,
+    required this.initialPreference,
+    required this.onboardingPreferences,
+    required this.onboardingComplete,
+    super.key,
+  });
+
+  final ThemePreferences themePreferences;
+  final ThemePreference initialPreference;
+  final OnboardingPreferences onboardingPreferences;
+  final bool onboardingComplete;
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'GigFire',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: _brandColor),
-      darkTheme: ThemeData(
-        colorSchemeSeed: _brandColor,
-        brightness: Brightness.dark,
-      ),
-      home: const _TaskShell(),
-    );
-  }
+  State<GigFireApp> createState() => _GigFireAppState();
 }
 
-class _TaskShell extends StatelessWidget {
-  const _TaskShell();
+class _GigFireAppState extends State<GigFireApp> {
+  final _router = createAppRouter();
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.primary,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: Icon(
-                  Icons.local_fire_department_rounded,
-                  color: colors.onPrimary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Flexible(child: Text('GigFire')),
-          ],
-        ),
-      ),
-      body: SafeArea(
-        top: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'My tasks',
-                      style: theme.textTheme.headlineMedium,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Card.outlined(
-                    margin: EdgeInsets.zero,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 32,
-                      ),
-                      child: Column(
-                        children: [
-                          CircleAvatar(
-                            radius: 28,
-                            backgroundColor: colors.primaryContainer,
-                            foregroundColor: colors.onPrimaryContainer,
-                            child: const Icon(Icons.checklist_rounded),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'No tasks yet',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.titleMedium,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => ThemeBloc(
+            widget.themePreferences,
+            initialPreference: widget.initialPreference,
           ),
+        ),
+        BlocProvider(
+          create: (_) => OnboardingBloc(
+            widget.onboardingPreferences,
+            initiallyComplete: widget.onboardingComplete,
+          ),
+        ),
+      ],
+      child: BlocListener<OnboardingBloc, OnboardingStatus>(
+        listenWhen: (_, status) => status == OnboardingStatus.complete,
+        listener: (_, _) => _router.refresh(),
+        child: BlocSelector<ThemeBloc, ThemeState, ThemePreference>(
+          selector: (state) => state.preference,
+          builder: (context, preference) {
+            return MaterialApp.router(
+              title: 'GigFire',
+              debugShowCheckedModeBanner: false,
+              routerConfig: _router,
+              theme: AppTheme.light,
+              darkTheme: AppTheme.dark,
+              themeMode: switch (preference) {
+                ThemePreference.system => ThemeMode.system,
+                ThemePreference.light => ThemeMode.light,
+                ThemePreference.dark => ThemeMode.dark,
+              },
+            );
+          },
         ),
       ),
     );

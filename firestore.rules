@@ -1,0 +1,33 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isValidTask(task) {
+      let required = ['title', 'description', 'dueDate', 'priority', 'completed'];
+      return task.keys().hasAll(required)
+        && task.keys().hasOnly(required.concat(['createdAt', 'updatedAt']))
+        && task.title is string
+        && task.title.size() > 0
+        && task.description is string
+        && task.dueDate is string
+        && task.dueDate.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
+        && task.priority in ['low', 'medium', 'high']
+        && task.completed is bool
+        && (!('createdAt' in task) || task.createdAt is timestamp)
+        && (!('updatedAt' in task) || task.updatedAt is timestamp);
+    }
+
+    match /users/{uid}/lists/{listId} {
+      allow read, write: if isOwner(uid);
+
+      match /tasks/{taskId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidTask(request.resource.data);
+      }
+    }
+  }
+}

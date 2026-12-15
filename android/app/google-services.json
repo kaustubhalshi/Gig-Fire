@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "818121352336",
+    "project_id": "rdg-erp",
+    "storage_bucket": "rdg-erp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:818121352336:android:399743a4214ac84a382415",
+        "android_client_info": {
+          "package_name": "com.kaustubh.gigfire"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "818121352336-g9ks6454rjlgks4s9h20i5qupi3mqvgf.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.kaustubh.gigfire",
+            "certificate_hash": "044c42c7f489096de9da872a12c3a02baca3a9eb"
+          }
+        },
+        {
+          "client_id": "818121352336-50sk880oghlgj91tmem3sp6pn2n4m96t.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQQhY52hY27DiY9rle-m_tzZwC3dKX1qo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "818121352336-07ict7ikrbq0ctrp4notqkuqknuf9pps.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
