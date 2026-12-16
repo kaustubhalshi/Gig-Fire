@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/presentation/widgets/gigfire_components.dart';
 import '../domain/shared_list_repository.dart';
 
 Future<String?> askForSharedListName(BuildContext context, {String? name}) {
@@ -68,9 +69,11 @@ class _ListInputDialogState extends State<_ListInputDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      scrollable: true,
+    return GigDialog(
+      title: widget.title,
+      icon: widget.label == 'Invite code'
+          ? Icons.key_rounded
+          : Icons.edit_outlined,
       content: Form(
         key: _form,
         child: TextFormField(
@@ -78,7 +81,11 @@ class _ListInputDialogState extends State<_ListInputDialog> {
           autofocus: true,
           autocorrect: false,
           maxLength: widget.maxLength,
-          decoration: InputDecoration(labelText: widget.label, counterText: ''),
+          decoration: gigFieldDecoration(
+            context,
+            label: widget.label,
+            counterText: '',
+          ),
           validator: (value) => widget.validate(value?.trim() ?? ''),
           onFieldSubmitted: (_) => _submit(),
         ),
@@ -88,7 +95,7 @@ class _ListInputDialogState extends State<_ListInputDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
-        FilledButton(onPressed: _submit, child: Text(widget.action)),
+        GigButton(onPressed: _submit, label: widget.action),
       ],
     );
   }

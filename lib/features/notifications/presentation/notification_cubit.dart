@@ -30,6 +30,7 @@ class NotificationCubit extends Cubit<NotificationState> {
 
   Future<void> setAccount(String? uid) {
     if (_bound && _uid == uid) return Future.value();
+    final justSignedIn = _bound && _uid == null && uid != null;
     _bound = true;
     _uid = uid;
     final subscription = _subscription;
@@ -40,7 +41,11 @@ class NotificationCubit extends Cubit<NotificationState> {
     emit((allowed: false, busy: true, reminderMinute: null, error: null));
 
     return _enqueue(uid, () async {
-      final allowed = await _gateway.isAllowed();
+      var allowed = await _gateway.isAllowed();
+      if (isClosed || uid != _uid) return;
+      if (justSignedIn && !allowed) {
+        allowed = await _gateway.requestPermission();
+      }
       final minute = uid == null ? null : await _preferences.readMinute(uid);
       if (isClosed || uid != _uid) return;
       emit((

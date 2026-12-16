@@ -61,6 +61,24 @@ abstract final class AppTheme {
         onPrimaryFixedVariant: const Color(0xFF623226),
       ),
       scaffoldBackgroundColor: colors.surface,
+      datePickerTheme: DatePickerThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        backgroundColor: colors.surfaceContainerLowest,
+      ),
+      timePickerTheme: TimePickerThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        backgroundColor: colors.surfaceContainerLowest,
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: colors.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
       cardTheme: const CardThemeData(margin: EdgeInsets.zero),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(foregroundColor: actionForeground),

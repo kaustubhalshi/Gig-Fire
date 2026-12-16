@@ -22,6 +22,7 @@ class TaskListState {
     this.filters = (priority: null, status: null),
     this.query = '',
     this.loadFailed = false,
+    this.pendingWrites = 0,
     this.writeIssue,
   });
 
@@ -29,10 +30,12 @@ class TaskListState {
   final TaskFilters filters;
   final String query;
   final bool loadFailed;
+  final int pendingWrites;
   final TaskWriteIssue? writeIssue;
 
   bool get isFiltered => filters.priority != null || filters.status != null;
   bool get hasQuery => query.trim().isNotEmpty;
+  bool get isSyncing => pendingWrites > 0 || feed?.hasPendingWrites == true;
 
   List<GigTask> get visibleTasks {
     final tasks = feed?.tasks ?? const <GigTask>[];
@@ -57,12 +60,14 @@ class TaskListState {
     TaskFilters? filters,
     String? query,
     bool? loadFailed,
+    int? pendingWrites,
     TaskWriteIssue? writeIssue,
   }) => TaskListState(
     feed: feed ?? this.feed,
     filters: filters ?? this.filters,
     query: query ?? this.query,
     loadFailed: loadFailed ?? this.loadFailed,
+    pendingWrites: pendingWrites ?? this.pendingWrites,
     writeIssue: writeIssue ?? this.writeIssue,
   );
 }
@@ -124,6 +129,7 @@ class TaskListCubit extends Cubit<TaskListState> {
 
   Future<void> _write(Future<void> Function() operation, String message) async {
     if (isClosed) return;
+    emit(state.copyWith(pendingWrites: state.pendingWrites + 1));
     try {
       await operation();
     } on Exception {
@@ -136,6 +142,10 @@ class TaskListCubit extends Cubit<TaskListState> {
             ),
           ),
         );
+      }
+    } finally {
+      if (!isClosed) {
+        emit(state.copyWith(pendingWrites: state.pendingWrites - 1));
       }
     }
   }

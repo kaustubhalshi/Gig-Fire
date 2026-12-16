@@ -10,20 +10,18 @@ class OnboardingIllustration extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    const forest = Color(0xFF18372C);
+    const mint = Color(0xFFC7DFD3);
     final (background, accent, preview) = switch (topic) {
-      OnboardingTopic.tasks => (
-        colors.surfaceContainerHigh,
-        colors.secondary,
-        const _TaskPreview(),
-      ),
+      OnboardingTopic.tasks => (forest, mint, const _TaskPreview()),
       OnboardingTopic.deadlines => (
         colors.primaryContainer,
         colors.onPrimaryContainer,
         const _DeadlinePreview(),
       ),
       OnboardingTopic.collaboration => (
-        colors.secondaryContainer,
-        colors.onSecondaryContainer,
+        forest,
+        mint,
         const _SharedListPreview(),
       ),
     };
@@ -36,8 +34,17 @@ class OnboardingIllustration extends StatelessWidget {
             aspectRatio: 1.52,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(28),
-              child: ColoredBox(
-                color: background,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: AlignmentDirectional.topStart,
+                    end: AlignmentDirectional.bottomEnd,
+                    colors: [
+                      background,
+                      Color.alphaBlend(const Color(0x1E000000), background),
+                    ],
+                  ),
+                ),
                 child: Stack(
                   children: [
                     PositionedDirectional(

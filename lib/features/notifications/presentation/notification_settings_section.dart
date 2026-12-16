@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../shared/presentation/widgets/gigfire_components.dart';
 import '../domain/due_reminder.dart';
 import 'notification_cubit.dart';
 
@@ -50,25 +51,29 @@ class NotificationSettingsSection extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              header: true,
-              child: Text('Notifications', style: theme.textTheme.titleLarge),
-            ),
+            const GigSectionTitle('Notifications'),
             const SizedBox(height: 12),
-            Card.outlined(
-              clipBehavior: Clip.antiAlias,
+            GigPanel(
               child: Column(
                 children: [
                   if (!state.allowed)
-                    ListTile(
+                    GigTile(
                       enabled: !state.busy,
-                      leading: const Icon(Icons.notifications_outlined),
-                      title: const Text('Allow notifications'),
+                      icon: Icons.notifications_outlined,
+                      title: 'Allow notifications',
                       onTap: notifications.allowNotifications,
                     ),
                   SwitchListTile(
-                    secondary: const Icon(Icons.event_available_outlined),
-                    title: const Text('Due-date reminders'),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                    secondary: const GigIconBadge(
+                      Icons.event_available_outlined,
+                    ),
+                    title: Text(
+                      'Due-date reminders',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     subtitle: const Text(
                       'One reminder on days with unfinished tasks due',
                     ),
@@ -80,10 +85,10 @@ class NotificationSettingsSection extends StatelessWidget {
                           ),
                   ),
                   if (minute != null)
-                    ListTile(
+                    GigTile(
                       enabled: !state.busy,
-                      leading: const Icon(Icons.schedule_outlined),
-                      title: const Text('Reminder time'),
+                      icon: Icons.schedule_outlined,
+                      title: 'Reminder time',
                       trailing: Text(
                         TimeOfDay(
                           hour: minute ~/ 60,
@@ -93,11 +98,16 @@ class NotificationSettingsSection extends StatelessWidget {
                       onTap: () => _pickTime(context, minute),
                     ),
                   if (kDebugMode)
-                    ListTile(
+                    GigTile(
                       enabled: !state.busy,
-                      leading: const Icon(Icons.content_copy_outlined),
-                      title: const Text('Copy FCM test token'),
+                      icon: Icons.content_copy_outlined,
+                      title: 'Copy FCM test token',
                       onTap: () => _copyToken(context),
+                    ),
+                  if (state.busy)
+                    const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: GigLoading('Updating notifications'),
                     ),
                 ],
               ),
@@ -105,13 +115,7 @@ class NotificationSettingsSection extends StatelessWidget {
             if (state.error case final message?)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    message,
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
-                ),
+                child: GigFeedback(message, error: true),
               ),
           ],
         );

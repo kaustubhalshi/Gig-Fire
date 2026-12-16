@@ -15,10 +15,11 @@ class SharedPreferencesThemeRepository implements ThemePreferences {
       return switch (await _preferences.getString(_key)) {
         'light' => ThemePreference.light,
         'dark' => ThemePreference.dark,
-        _ => ThemePreference.system,
+        'system' => ThemePreference.system,
+        _ => ThemePreference.light,
       };
     } on Exception {
-      return ThemePreference.system;
+      return ThemePreference.light;
     }
   }
 

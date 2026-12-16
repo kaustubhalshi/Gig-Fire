@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../shared/presentation/widgets/gigfire_components.dart';
 import '../../../shared/presentation/widgets/gigfire_wordmark.dart';
 import 'bloc/onboarding_bloc.dart';
 import 'onboarding_illustration.dart';
@@ -65,14 +66,13 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final status = context.watch<OnboardingBloc>().state;
     final saving = status == OnboardingStatus.saving;
     final isLastPage = _page == _slides.length - 1;
 
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
+      appBar: GigPageBar(
+        showBack: false,
         title: const GigFireWordmark(),
         actions: [
           Padding(
@@ -115,30 +115,19 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       _PageIndicators(current: _page, count: _slides.length),
                       const SizedBox(height: 18),
                       if (status == OnboardingStatus.saveFailed) ...[
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            'Couldn’t save your progress. Try again.',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.error,
-                            ),
-                          ),
+                        const GigFeedback(
+                          'Couldn’t save your progress. Try again.',
+                          error: true,
                         ),
                         const SizedBox(height: 12),
                       ],
-                      FilledButton.icon(
-                        onPressed: saving ? null : _next,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 54),
-                        ),
-                        iconAlignment: IconAlignment.end,
-                        icon: const Icon(Icons.arrow_forward_rounded),
-                        label: Text(
-                          saving
-                              ? 'Saving…'
-                              : (isLastPage ? 'Get Started' : 'Next'),
-                        ),
+                      GigButton(
+                        onPressed: _next,
+                        busy: saving,
+                        icon: Icons.arrow_forward_rounded,
+                        label: saving
+                            ? 'Saving…'
+                            : (isLastPage ? 'Get Started' : 'Next'),
                       ),
                     ],
                   ),
@@ -185,8 +174,8 @@ class _OnboardingSlide extends StatelessWidget {
                     child: Text(
                       title,
                       style: theme.textTheme.headlineLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.55,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -1,
                       ),
                     ),
                   ),
@@ -235,7 +224,7 @@ class _PageIndicators extends StatelessWidget {
             height: 8,
             margin: const EdgeInsets.symmetric(horizontal: 4),
             decoration: BoxDecoration(
-              color: selected ? colors.onSurface : colors.outlineVariant,
+              color: selected ? colors.primary : colors.outlineVariant,
               borderRadius: BorderRadius.circular(8),
             ),
           );

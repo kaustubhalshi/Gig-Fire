@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../shared/presentation/widgets/gigfire_components.dart';
 import '../../../shared/presentation/widgets/page_content.dart';
 import '../../auth/domain/auth_repository.dart';
 import '../../auth/presentation/bloc/auth_action_bloc.dart';
@@ -16,15 +17,22 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final uid = context.read<AuthSessionCubit>().uid;
     final hasNotifications = context.read<NotificationCubit?>() != null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: const GigPageBar(title: Text('Settings')),
       body: PageContent(
         child: BlocBuilder<ThemeBloc, ThemeState>(
           builder: (context, state) {
+            void chooseTheme(ThemePreference? preference) {
+              if (preference != null) {
+                context.read<ThemeBloc>().add(
+                  ThemePreferenceChanged(preference),
+                );
+              }
+            }
+
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -32,57 +40,50 @@ class SettingsPage extends StatelessWidget {
                   AccountSettingsSection(key: ValueKey(uid), uid: uid),
                   const SizedBox(height: 24),
                 ],
-                Semantics(
-                  header: true,
-                  child: Text('Appearance', style: theme.textTheme.titleLarge),
-                ),
+                const GigSectionTitle('Appearance'),
                 const SizedBox(height: 12),
-                Card.outlined(
-                  clipBehavior: Clip.antiAlias,
+                GigPanel(
                   child: RadioGroup<ThemePreference>(
                     groupValue: state.preference,
-                    onChanged: (preference) {
-                      if (preference != null) {
-                        context.read<ThemeBloc>().add(
-                          ThemePreferenceChanged(preference),
-                        );
-                      }
-                    },
-                    child: const Column(
+                    onChanged: chooseTheme,
+                    child: Column(
                       children: [
-                        RadioListTile(
-                          value: ThemePreference.system,
-                          title: Text('System default'),
-                          subtitle: Text('Follow your device setting'),
-                          secondary: Icon(Icons.settings_brightness_outlined),
-                          controlAffinity: ListTileControlAffinity.trailing,
-                        ),
-                        RadioListTile(
-                          value: ThemePreference.light,
-                          title: Text('Light'),
-                          secondary: Icon(Icons.light_mode_outlined),
-                          controlAffinity: ListTileControlAffinity.trailing,
-                        ),
-                        RadioListTile(
-                          value: ThemePreference.dark,
-                          title: Text('Dark'),
-                          secondary: Icon(Icons.dark_mode_outlined),
-                          controlAffinity: ListTileControlAffinity.trailing,
-                        ),
+                        for (final option in const [
+                          (
+                            ThemePreference.system,
+                            'Follow system',
+                            Icons.settings_brightness_outlined,
+                          ),
+                          (
+                            ThemePreference.light,
+                            'Light',
+                            Icons.light_mode_outlined,
+                          ),
+                          (
+                            ThemePreference.dark,
+                            'Dark',
+                            Icons.dark_mode_outlined,
+                          ),
+                        ])
+                          MergeSemantics(
+                            child: GigTile(
+                              title: option.$2,
+                              icon: option.$3,
+                              trailing: Radio<ThemePreference>(
+                                value: option.$1,
+                              ),
+                              onTap: () => chooseTheme(option.$1),
+                            ),
+                          ),
                       ],
                     ),
                   ),
                 ),
                 if (state.saveFailed) ...[
                   const SizedBox(height: 12),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      'Couldn’t save your appearance setting. Try again.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
+                  const GigFeedback(
+                    'Couldn’t save your appearance setting. Try again.',
+                    error: true,
                   ),
                 ],
                 const SizedBox(height: 24),
@@ -113,25 +114,19 @@ class _SignOutSection extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              OutlinedButton.icon(
-                onPressed: busy
-                    ? null
-                    : () => context.read<AuthActionBloc>().add(
-                        const SignOutRequested(),
-                      ),
-                icon: const Icon(Icons.logout_rounded),
-                label: Text(busy ? 'Signing out…' : 'Sign out'),
-              ),
-              if (state.status == AuthActionStatus.failed)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    'Couldn’t sign out. Try again.',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
+              GigButton(
+                onPressed: () => context.read<AuthActionBloc>().add(
+                  const SignOutRequested(),
                 ),
+                icon: Icons.logout_rounded,
+                style: GigButtonStyle.secondary,
+                busy: busy,
+                label: busy ? 'Signing out…' : 'Sign out',
+              ),
+              if (state.status == AuthActionStatus.failed) ...[
+                const SizedBox(height: 8),
+                const GigFeedback('Couldn’t sign out. Try again.', error: true),
+              ],
             ],
           );
         },

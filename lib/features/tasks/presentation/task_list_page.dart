@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../shared/presentation/widgets/gigfire_wordmark.dart';
+import '../../../shared/presentation/widgets/gigfire_components.dart';
 import '../../auth/presentation/bloc/auth_session_cubit.dart';
 import '../../auth/presentation/profile_name_field.dart';
 import '../domain/task.dart';
@@ -12,6 +12,7 @@ import 'bloc/task_list_cubit.dart';
 import 'task_card.dart';
 import 'task_due_period.dart';
 import 'task_editor_page.dart';
+import 'task_home_widgets.dart';
 
 class TaskListPage extends StatelessWidget {
   const TaskListPage({
@@ -116,22 +117,19 @@ class _TaskListViewState extends State<_TaskListView>
     final tasks = context.read<TaskListCubit>();
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete task?'),
+      builder: (context) => GigDialog(
+        title: 'Delete task?',
+        icon: Icons.delete_outline_rounded,
         content: Text('“${task.details.title}” will be permanently deleted.'),
-        scrollable: true,
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
+          GigButton(
+            label: 'Delete task',
+            style: GigButtonStyle.danger,
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete task'),
           ),
         ],
       ),
@@ -141,26 +139,30 @@ class _TaskListViewState extends State<_TaskListView>
 
   @override
   Widget build(BuildContext context) {
+    final personal = widget.personal;
     return Scaffold(
-      appBar: AppBar(
-        title: widget.personal
-            ? const GigFireWordmark()
-            : const Text('Shared list'),
-        actions: widget.actions,
+      appBar: TaskHomeBar(
+        title: personal ? null : const Text('Shared list'),
+        actions: [
+          BlocSelector<TaskListCubit, TaskListState, bool>(
+            selector: (state) => state.isSyncing,
+            builder: (context, syncing) => SizedBox(
+              width: syncing ? 28 : 0,
+              child: syncing ? const TaskHomeSync() : null,
+            ),
+          ),
+          ...widget.actions,
+        ],
       ),
       floatingActionButton: MediaQuery.viewInsetsOf(context).bottom > 0
           ? null
-          : FloatingActionButton.extended(
-              onPressed: () => _openEditor(context),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('New task'),
-            ),
+          : TaskHomeCreateButton(onPressed: () => _openEditor(context)),
       body: SafeArea(
         top: false,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: const BoxConstraints(maxWidth: 640),
             child: BlocConsumer<TaskListCubit, TaskListState>(
               listenWhen: (previous, current) =>
                   !identical(previous.writeIssue, current.writeIssue),
@@ -180,6 +182,7 @@ class _TaskListViewState extends State<_TaskListView>
               builder: (context, state) {
                 final tasks = context.read<TaskListCubit>();
                 final visible = state.visibleTasks;
+                final all = state.feed?.tasks ?? const <GigTask>[];
                 final groups = groupTasksByDuePeriod(
                   visible,
                   today: _today,
@@ -192,60 +195,30 @@ class _TaskListViewState extends State<_TaskListView>
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   slivers: [
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
                       sliver: SliverToBoxAdapter(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                widget.title,
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.headlineMedium,
-                              ),
+                            TaskHomeOverview(
+                              title: widget.title,
+                              today: _today,
+                              total: all.length,
+                              completed: all
+                                  .where((task) => task.completed)
+                                  .length,
                             ),
-                            const SizedBox(height: 16),
-                            SearchBar(
+                            const SizedBox(height: 12),
+                            TaskHomeSearch(
                               controller: _search,
-                              hintText: 'Search tasks',
-                              textInputAction: TextInputAction.search,
-                              leading: const Icon(Icons.search_rounded),
-                              trailing: [
-                                if (state.query.isNotEmpty)
-                                  IconButton(
-                                    tooltip: 'Clear search',
-                                    onPressed: _clearSearch,
-                                    icon: const Icon(Icons.close_rounded),
-                                  ),
-                              ],
-                              constraints: const BoxConstraints(minHeight: 52),
-                              elevation: const WidgetStatePropertyAll(0),
-                              backgroundColor: WidgetStatePropertyAll(
-                                Theme.of(
-                                  context,
-                                ).colorScheme.surfaceContainerHigh,
-                              ),
-                              padding: const WidgetStatePropertyAll(
-                                EdgeInsetsDirectional.only(start: 16, end: 6),
-                              ),
                               onChanged: tasks.search,
-                              onSubmitted: (_) =>
-                                  FocusScope.of(context).unfocus(),
+                              onClear: state.query.isNotEmpty
+                                  ? _clearSearch
+                                  : null,
                             ),
-                            const SizedBox(height: 16),
-                            if (widget.personal) const _ProfileStatusBanner(),
+                            const SizedBox(height: 10),
+                            if (personal) const _ProfileStatusBanner(),
                             _TaskFilters(filters: state.filters),
-                            if (state.feed?.hasPendingWrites == true) ...[
-                              const SizedBox(height: 12),
-                              Semantics(
-                                liveRegion: true,
-                                child: const Text(
-                                  'Task changes are waiting to sync.',
-                                ),
-                              ),
-                            ],
                             if (state.loadFailed) ...[
                               const SizedBox(height: 12),
                               _TaskNotice(
@@ -263,17 +236,13 @@ class _TaskListViewState extends State<_TaskListView>
                     ),
                     if (state.feed == null && !state.loadFailed)
                       const SliverToBoxAdapter(
-                        child: Center(
-                          child: CircularProgressIndicator(
-                            semanticsLabel: 'Loading tasks',
-                          ),
-                        ),
+                        child: GigLoading('Loading tasks'),
                       ),
                     if (state.feed != null &&
                         visible.isEmpty &&
                         !state.loadFailed)
                       SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
                         sliver: SliverToBoxAdapter(
                           child: _emptyState(context, state, tasks),
                         ),
@@ -301,22 +270,16 @@ class _TaskListViewState extends State<_TaskListView>
     final indexById = {
       for (var index = 0; index < items.length; index++) items[index].id: index,
     };
-    final theme = Theme.of(context);
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
       sliver: SliverMainAxisGroup(
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  period.label,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+              child: TaskHomeSectionHeading(
+                label: period.label,
+                count: items.length,
               ),
             ),
           ),
@@ -330,7 +293,9 @@ class _TaskListViewState extends State<_TaskListView>
                 key: ValueKey(task.id),
                 padding: const EdgeInsets.only(bottom: 10),
                 child: TaskCard(
+                  key: PageStorageKey(task.id),
                   task: task,
+                  today: _today,
                   onToggle: (completed) =>
                       tasks.setCompleted(task.id, completed),
                   onEdit: () => _openEditor(context, task: task),
@@ -373,51 +338,7 @@ class _TaskListViewState extends State<_TaskListView>
       );
     }
 
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Card.filled(
-      color: colors.primaryContainer,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _openEditor(context),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-          child: Column(
-            children: [
-              Transform.rotate(
-                angle: -0.12,
-                child: Icon(
-                  Icons.edit_note_rounded,
-                  color: colors.onPrimaryContainer,
-                  size: 36,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Big gigs start here.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontFamily: 'Caveat',
-                  fontWeight: FontWeight.w700,
-                  fontSize: 40,
-                  height: 1,
-                  color: colors.onPrimaryContainer,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Create your first task',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: colors.onPrimaryContainer,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    return TaskHomeEmpty(onCreate: () => _openEditor(context));
   }
 }
 
@@ -435,6 +356,7 @@ class _TaskFilters extends StatelessWidget {
         Expanded(
           child: _TaskFilterDropdown<TaskStatus>(
             label: 'Status',
+            icon: Icons.check_circle_outline_rounded,
             value: filters.status,
             options: const {
               null: 'All',
@@ -448,6 +370,7 @@ class _TaskFilters extends StatelessWidget {
         Expanded(
           child: _TaskFilterDropdown<TaskPriority>(
             label: 'Priority',
+            icon: Icons.flag_outlined,
             value: filters.priority,
             options: {
               null: 'All',
@@ -465,23 +388,25 @@ class _TaskFilters extends StatelessWidget {
 class _TaskFilterDropdown<T> extends StatelessWidget {
   const _TaskFilterDropdown({
     required this.label,
+    required this.icon,
     required this.value,
     required this.options,
     required this.onChanged,
   });
 
   final String label;
+  final IconData icon;
   final T? value;
   final Map<T?, String> options;
   final ValueChanged<T?> onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
+      decoration: gigFieldDecoration(context, label: label).copyWith(
         floatingLabelBehavior: FloatingLabelBehavior.always,
-        border: const OutlineInputBorder(),
+        fillColor: colors.surfaceContainerLowest,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12),
       ),
@@ -494,10 +419,18 @@ class _TaskFilterDropdown<T> extends StatelessWidget {
             for (final option in options.entries)
               DropdownMenuItem<T>(
                 value: option.key,
-                child: Text(
-                  option.value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: Row(
+                  children: [
+                    Icon(icon, color: colors.onSurfaceVariant, size: 16),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        option.value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
               ),
           ],

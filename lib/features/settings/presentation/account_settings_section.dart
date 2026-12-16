@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../shared/presentation/widgets/gigfire_components.dart';
 import '../../auth/domain/auth_repository.dart';
 import '../../auth/domain/user_profile_repository.dart';
 import '../../auth/presentation/bloc/auth_session_cubit.dart';
@@ -29,7 +30,6 @@ class _AccountSettingsContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final account = context.read<AccountSettingsCubit>();
     final profileReady = context.select(
       (AuthSessionCubit session) =>
@@ -42,16 +42,12 @@ class _AccountSettingsContent extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              header: true,
-              child: Text('Account', style: theme.textTheme.titleLarge),
-            ),
+            const GigSectionTitle('Account'),
             const SizedBox(height: 12),
-            Card.outlined(
-              clipBehavior: Clip.antiAlias,
+            GigPanel(
               child: Column(
                 children: [
-                  ListTile(
+                  GigTile(
                     leading: StreamBuilder<String?>(
                       stream: account.photoUrl,
                       builder: (context, snapshot) => CircleAvatar(
@@ -65,39 +61,35 @@ class _AccountSettingsContent extends StatelessWidget {
                         child: const Icon(Icons.person_outline_rounded),
                       ),
                     ),
-                    title: Text(methods?.email ?? 'Profile'),
-                    subtitle: TextButton(
-                      style: TextButton.styleFrom(
-                        alignment: AlignmentDirectional.centerStart,
-                      ),
-                      onPressed: profileReady && !state.busy
-                          ? account.changePhoto
-                          : null,
-                      child: const Text('Change photo'),
-                    ),
+                    title: methods?.email ?? 'Profile',
+                  ),
+                  GigTile(
+                    icon: Icons.photo_camera_outlined,
+                    title: 'Change photo',
+                    enabled: profileReady && !state.busy,
+                    onTap: account.changePhoto,
+                    trailing: const Icon(Icons.chevron_right_rounded),
                   ),
                   if (methods != null) ...[
                     const Divider(height: 1),
-                    ListTile(
+                    GigTile(
                       enabled: !state.busy && !methods.googleLinked,
                       onTap: methods.googleLinked ? null : account.linkGoogle,
-                      leading: const Icon(Icons.link_rounded),
-                      title: Text(
-                        methods.googleLinked ? 'Google linked' : 'Link Google',
-                      ),
+                      icon: Icons.link_rounded,
+                      title: methods.googleLinked
+                          ? 'Google linked'
+                          : 'Link Google',
                       subtitle: methods.googleLinked
                           ? null
-                          : const Text('Use Google with this GigFire account'),
+                          : 'Use Google with this GigFire account',
                     ),
                     if (methods.googleLinked)
-                      ListTile(
+                      GigTile(
                         enabled: !state.busy,
-                        leading: const Icon(Icons.password_rounded),
-                        title: Text(
-                          methods.passwordLinked
-                              ? 'Change email password'
-                              : 'Set email password',
-                        ),
+                        icon: Icons.password_rounded,
+                        title: methods.passwordLinked
+                            ? 'Change email password'
+                            : 'Set email password',
                         onTap: () async {
                           final password = await showDialog<String>(
                             context: context,
@@ -111,29 +103,25 @@ class _AccountSettingsContent extends StatelessWidget {
                     if (methods.passwordLinked &&
                         !methods.emailVerified &&
                         !methods.googleLinked)
-                      ListTile(
+                      GigTile(
                         enabled: !state.busy,
-                        leading: const Icon(Icons.mark_email_unread_outlined),
-                        title: const Text('Send verification email'),
+                        icon: Icons.mark_email_unread_outlined,
+                        title: 'Send verification email',
                         onTap: account.verifyEmail,
                       ),
                   ],
-                  if (state.busy) const LinearProgressIndicator(),
+                  if (state.busy)
+                    const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: GigLoading('Updating your account'),
+                    ),
                 ],
               ),
             ),
             if (state.message case final message?)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    message,
-                    style: TextStyle(
-                      color: state.failed ? theme.colorScheme.error : null,
-                    ),
-                  ),
-                ),
+                child: GigFeedback(message, error: state.failed),
               ),
             if (state.failed && methods == null)
               TextButton(
@@ -160,9 +148,9 @@ class _PasswordDialogState extends State<_PasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Set email password'),
-      scrollable: true,
+    return GigDialog(
+      title: 'Set email password',
+      icon: Icons.lock_outline_rounded,
       content: Form(
         key: _form,
         child: Column(
@@ -174,7 +162,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
             const SizedBox(height: 16),
             TextFormField(
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'New password'),
+              decoration: gigFieldDecoration(context, label: 'New password'),
               textInputAction: TextInputAction.next,
               onChanged: (value) => _password = value,
               validator: (value) => (value ?? '').length < 6
@@ -184,8 +172,9 @@ class _PasswordDialogState extends State<_PasswordDialog> {
             const SizedBox(height: 12),
             TextFormField(
               obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Confirm new password',
+              decoration: gigFieldDecoration(
+                context,
+                label: 'Confirm new password',
               ),
               validator: (value) =>
                   value != _password ? 'Passwords must match.' : null,
@@ -198,13 +187,13 @@ class _PasswordDialogState extends State<_PasswordDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
-        FilledButton(
+        GigButton(
           onPressed: () {
             if (_form.currentState!.validate()) {
               Navigator.of(context).pop(_password);
             }
           },
-          child: const Text('Save password'),
+          label: 'Save password',
         ),
       ],
     );

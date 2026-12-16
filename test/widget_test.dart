@@ -10,13 +10,55 @@ import 'package:gigfire/features/collaboration/domain/shared_list_repository.dar
 import 'package:gigfire/features/notifications/domain/due_reminder.dart';
 import 'package:gigfire/features/notifications/presentation/notification_cubit.dart';
 import 'package:gigfire/features/onboarding/domain/onboarding_preferences.dart';
+import 'package:gigfire/features/settings/data/shared_preferences_theme_repository.dart';
 import 'package:gigfire/features/settings/domain/theme_preferences.dart';
 import 'package:gigfire/features/tasks/domain/task.dart';
 import 'package:gigfire/features/tasks/domain/task_repository.dart';
 import 'package:gigfire/features/tasks/presentation/bloc/task_list_cubit.dart';
 import 'package:gigfire/features/tasks/presentation/task_due_period.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('Sign-in requests notification permission only when needed', (
+    tester,
+  ) async {
+    _disableTestAnimations(tester);
+    final auth = _TestAuthRepository(signedIn: false);
+    final tasks = _TestTaskRepository();
+    final gateway = _TestNotificationGateway();
+    final notifications = NotificationCubit(
+      gateway,
+      _TestReminderPreferences(),
+      tasks,
+    );
+    addTearDown(auth.close);
+    addTearDown(tasks.close);
+    await _launchApp(
+      tester,
+      _TestThemePreferences(ThemePreference.light),
+      auth: auth,
+      tasks: tasks,
+      notifications: notifications,
+    );
+    expect(gateway.permissionRequests, 0);
+
+    final google = find.text('Continue with Google');
+    await tester.ensureVisible(google);
+    await tester.tap(google);
+    await tester.pumpAndSettle();
+
+    expect(find.text('My tasks'), findsOneWidget);
+    expect(gateway.permissionRequests, 1);
+    expect(notifications.state.allowed, isTrue);
+
+    await auth.signOut();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(google);
+    await tester.tap(google);
+    await tester.pumpAndSettle();
+    expect(gateway.permissionRequests, 1);
+  });
+
   testWidgets(
     'Shared lists support creation, invites, and tasks isolated from the personal list',
     (tester) async {
@@ -188,8 +230,15 @@ void main() {
     },
   );
 
-  testWidgets('GigFire opens with the selected light palette', (tester) async {
-    final preferences = _TestThemePreferences(ThemePreference.light);
+  testWidgets('GigFire defaults to light even when the device uses dark mode', (
+    tester,
+  ) async {
+    final dispatcher = tester.binding.platformDispatcher;
+    dispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+    final preferences = SharedPreferencesThemeRepository(
+      _TestAsyncPreferences(),
+    );
     await _launchApp(tester, preferences);
 
     expect(find.text('GigFire'), findsOneWidget);
@@ -199,6 +248,7 @@ void main() {
     expect(tester.widget<Text>(emptyPrompt).style?.fontFamily, 'Caveat');
 
     final theme = Theme.of(tester.element(find.text('My tasks')));
+    expect(theme.brightness, Brightness.light);
     expect(theme.useMaterial3, isTrue);
     expect(theme.textTheme.bodyMedium?.fontFamily, 'DM Sans');
     expect(theme.colorScheme.primary, const Color(0xFFFF7F5C));
@@ -208,7 +258,9 @@ void main() {
   testWidgets('Settings changes the theme and saves it across launches', (
     tester,
   ) async {
-    final preferences = _TestThemePreferences(ThemePreference.light);
+    final preferences = SharedPreferencesThemeRepository(
+      _TestAsyncPreferences(),
+    );
     await _launchApp(tester, preferences);
 
     await tester.tap(find.byTooltip('Settings'));
@@ -217,7 +269,7 @@ void main() {
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
 
-    expect(preferences.preference, ThemePreference.dark);
+    expect(await preferences.load(), ThemePreference.dark);
     final theme = Theme.of(tester.element(find.text('Appearance')));
     expect(theme.brightness, Brightness.dark);
     expect(theme.colorScheme.primary, const Color(0xFFFFA48C));
@@ -235,12 +287,18 @@ void main() {
     );
   });
 
-  testWidgets('System default follows platform brightness', (tester) async {
+  testWidgets('A saved system preference follows platform brightness', (
+    tester,
+  ) async {
     final dispatcher = tester.binding.platformDispatcher;
     dispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(dispatcher.clearPlatformBrightnessTestValue);
 
-    await _launchApp(tester, _TestThemePreferences(ThemePreference.system));
+    final preferences = SharedPreferencesThemeRepository(
+      _TestAsyncPreferences(),
+    );
+    await preferences.save(ThemePreference.system);
+    await _launchApp(tester, preferences);
     expect(
       Theme.of(tester.element(find.text('My tasks'))).brightness,
       Brightness.dark,
@@ -432,7 +490,12 @@ void main() {
   testWidgets('Registration checks password confirmation before signing in', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(360, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final auth = await _openLogin(tester);
+    await tester.ensureVisible(find.text('Create an account'));
     await tester.tap(find.text('Create an account'));
     await tester.pumpAndSettle();
 
@@ -591,13 +654,20 @@ void main() {
       await tester.tap(find.text('High').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save task'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump();
       expect(find.text('Deliver client files'), findsOneWidget);
       expect(find.text('High priority'), findsOneWidget);
       expect(find.textContaining(dueDate), findsOneWidget);
-      expect(find.text('Task changes are waiting to sync.'), findsOneWidget);
+      expect(
+        find.byTooltip('Task changes are waiting to sync.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('task-sync-progress')), findsOneWidget);
       sync.complete();
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('task-sync-progress')), findsNothing);
 
       await tester.tap(find.text('Deliver client files'));
       await tester.pumpAndSettle();
@@ -752,6 +822,10 @@ void main() {
   testWidgets(
     'Search matches task titles and descriptions within the selected filters',
     (tester) async {
+      tester.view.physicalSize = const Size(360, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final now = DateTime.now();
       final tasks = _TestTaskRepository([
         _testTask(
@@ -775,7 +849,7 @@ void main() {
       expect(find.text('Today'), findsOneWidget);
       expect(find.text('Tomorrow'), findsOneWidget);
 
-      final search = find.byType(SearchBar);
+      final search = find.byKey(const ValueKey('task-search'));
       await tester.enterText(search, ' STUDIO ');
       await tester.pumpAndSettle();
       expect(find.text('Send invoices'), findsOneWidget);
@@ -1024,12 +1098,13 @@ class _TestTaskRepository implements TaskRepository {
   final _changes = StreamController<TaskFeed>.broadcast();
   String? watchedUid;
   Completer<void>? nextCreate;
+  bool _creating = false;
 
   TaskFeed get _feed => (
     tasks: _tasks.values.toList()
       ..sort((a, b) => a.details.dueDate.compareTo(b.details.dueDate)),
     fromCache: false,
-    hasPendingWrites: nextCreate != null && !nextCreate!.isCompleted,
+    hasPendingWrites: _creating,
   );
 
   @override
@@ -1043,8 +1118,10 @@ class _TestTaskRepository implements TaskRepository {
   Future<void> createTask(String uid, TaskDetails details) async {
     final id = details.title;
     _tasks[id] = GigTask(id: id, details: details, completed: false);
+    _creating = nextCreate != null && !nextCreate!.isCompleted;
     _changes.add(_feed);
     await nextCreate?.future;
+    _creating = false;
     _changes.add(_feed);
   }
 
@@ -1228,6 +1305,18 @@ class _TestOnboardingPreferences implements OnboardingPreferences {
       throw Exception('Storage unavailable');
     }
     complete = true;
+  }
+}
+
+class _TestAsyncPreferences extends Fake implements SharedPreferencesAsync {
+  final _values = <String, String>{};
+
+  @override
+  Future<String?> getString(String key) async => _values[key];
+
+  @override
+  Future<void> setString(String key, String value) async {
+    _values[key] = value;
   }
 }
 

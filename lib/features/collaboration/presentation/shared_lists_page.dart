@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../shared/presentation/widgets/gigfire_components.dart';
 import '../../../shared/presentation/widgets/page_content.dart';
 import '../../auth/presentation/bloc/auth_session_cubit.dart';
 import '../domain/shared_list_repository.dart';
@@ -58,42 +59,38 @@ class _SharedListsView extends StatelessWidget {
       builder: (context, state) {
         final lists = state.lists;
         return Scaffold(
-          appBar: AppBar(title: const Text('Shared lists')),
+          appBar: const GigPageBar(title: Text('Shared lists')),
           body: PageContent(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: state.busy ? null : () => _create(context),
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('New shared list'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: state.busy ? null : () => _join(context),
-                      icon: const Icon(Icons.key_rounded),
-                      label: const Text('Join with code'),
-                    ),
-                  ],
+                GigPanel(
+                  padding: const EdgeInsets.all(14),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      GigButton(
+                        onPressed: state.busy ? null : () => _create(context),
+                        icon: Icons.add_rounded,
+                        label: 'New shared list',
+                      ),
+                      GigButton(
+                        onPressed: state.busy ? null : () => _join(context),
+                        icon: Icons.key_rounded,
+                        label: 'Join with code',
+                        style: GigButtonStyle.secondary,
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 20),
                 if (state.busy || (lists == null && !state.loadFailed))
-                  const LinearProgressIndicator(
-                    semanticsLabel: 'Loading shared lists',
-                  ),
+                  const GigLoading('Loading shared lists'),
                 if (state.issue case final issue?)
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      issue,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  ),
+                  GigFeedback(issue, error: true),
                 if (state.loadFailed) ...[
-                  const Text('Couldn’t load shared lists.'),
+                  const GigFeedback('Couldn’t load shared lists.', error: true),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: TextButton(
@@ -103,41 +100,40 @@ class _SharedListsView extends StatelessWidget {
                   ),
                 ],
                 if (lists != null && lists.isEmpty && !state.busy)
-                  Card.outlined(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.group_outlined,
-                            color: theme.colorScheme.primary,
-                            size: 32,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'No shared lists yet',
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Create a list to invite someone, or join with a code.',
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
+                  GigPanel(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      children: [
+                        const GigIconBadge(
+                          Icons.group_outlined,
+                          emphasis: true,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'No shared lists yet',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Create a list to invite someone, or join with a code.',
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
                     ),
                   ),
                 for (final list in lists ?? const <SharedTaskList>[])
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: Card.outlined(
-                      child: ListTile(
-                        leading: const Icon(Icons.groups_outlined),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        title: Text(list.name),
-                        subtitle: Text(
-                          '${list.ownerUid == uid ? 'Owner' : 'Editor'} · ${list.members.length} ${list.members.length == 1 ? 'member' : 'members'}',
+                    child: GigPanel(
+                      child: GigTile(
+                        leading: const GigIconBadge(
+                          Icons.groups_outlined,
+                          emphasis: true,
                         ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        title: list.name,
+                        subtitle:
+                            '${list.ownerUid == uid ? 'Owner' : 'Editor'} · ${list.members.length} ${list.members.length == 1 ? 'member' : 'members'}',
                         onTap: () => onOpenList(list.id),
                       ),
                     ),

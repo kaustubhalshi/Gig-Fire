@@ -24,7 +24,12 @@ class AuthVideoShell extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x27111C18), Color(0x90111C18)],
+                  stops: [0.0, 0.45, 1.0],
+                  colors: [
+                    Color(0x5210251D),
+                    Color(0x2610251D),
+                    Color(0xE010251D),
+                  ],
                 ),
               ),
             ),

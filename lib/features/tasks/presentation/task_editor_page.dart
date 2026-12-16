@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/presentation/widgets/gigfire_components.dart';
 import '../../../shared/presentation/widgets/page_content.dart';
 import '../domain/task.dart';
 
@@ -58,7 +59,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
     ).formatCompactDate(_dueDate);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: GigPageBar(
         title: Text(widget.task == null ? 'New task' : 'Edit task'),
       ),
       body: PageContent(
@@ -67,60 +68,82 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextFormField(
-                controller: _title,
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Task title',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) =>
-                    (value ?? '').trim().isEmpty ? 'Enter a task title.' : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _description,
-                textCapitalization: TextCapitalization.sentences,
-                minLines: 3,
-                maxLines: 6,
-                decoration: const InputDecoration(
-                  labelText: 'Description',
-                  alignLabelWithHint: true,
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: _pickDueDate,
-                style: OutlinedButton.styleFrom(
-                  alignment: AlignmentDirectional.centerStart,
-                  minimumSize: const Size.fromHeight(52),
-                ),
-                icon: const Icon(Icons.calendar_today_outlined),
-                label: Text('Due date · $dueDate'),
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<TaskPriority>(
-                initialValue: _priority,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Priority',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  for (final priority in TaskPriority.values)
-                    DropdownMenuItem(
-                      value: priority,
-                      child: Text(priority.label),
+              GigPanel(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const GigSectionTitle('Task details'),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _title,
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.next,
+                      decoration: gigFieldDecoration(
+                        context,
+                        label: 'Task title',
+                        icon: Icons.edit_outlined,
+                      ),
+                      validator: (value) => (value ?? '').trim().isEmpty
+                          ? 'Enter a task title.'
+                          : null,
                     ),
-                ],
-                onChanged: (priority) {
-                  if (priority != null) _priority = priority;
-                },
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _description,
+                      textCapitalization: TextCapitalization.sentences,
+                      minLines: 3,
+                      maxLines: 6,
+                      decoration: gigFieldDecoration(
+                        context,
+                        label: 'Description',
+                        multiline: true,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              GigPanel(
+                child: Column(
+                  children: [
+                    GigTile(
+                      title: 'Due date · $dueDate',
+                      icon: Icons.calendar_today_outlined,
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: _pickDueDate,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      child: DropdownButtonFormField<TaskPriority>(
+                        initialValue: _priority,
+                        isExpanded: true,
+                        decoration: gigFieldDecoration(
+                          context,
+                          label: 'Priority',
+                          icon: Icons.flag_outlined,
+                        ),
+                        items: [
+                          for (final priority in TaskPriority.values)
+                            DropdownMenuItem(
+                              value: priority,
+                              child: Text(priority.label),
+                            ),
+                        ],
+                        onChanged: (priority) {
+                          if (priority != null) _priority = priority;
+                        },
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 24),
-              FilledButton(onPressed: _save, child: const Text('Save task')),
+              GigButton(
+                label: 'Save task',
+                icon: Icons.check_rounded,
+                onPressed: _save,
+              ),
             ],
           ),
         ),

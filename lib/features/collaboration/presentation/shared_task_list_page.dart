@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../shared/presentation/widgets/gigfire_components.dart';
 import '../../auth/presentation/bloc/auth_session_cubit.dart';
 import '../../tasks/presentation/task_list_page.dart';
 import '../domain/shared_list_repository.dart';
@@ -110,9 +111,9 @@ class _SharedTaskListViewState extends State<_SharedTaskListView> {
     if (!mounted || invite == null) return;
     final revoke = await showDialog<bool>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Invite a collaborator'),
-        scrollable: true,
+      builder: (dialog) => GigDialog(
+        title: 'Invite a collaborator',
+        icon: Icons.person_add_outlined,
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -121,9 +122,15 @@ class _SharedTaskListViewState extends State<_SharedTaskListView> {
               'Share this code with one person. They can use it once within 24 hours to join as an editor.',
             ),
             const SizedBox(height: 16),
-            SelectableText(
-              invite.code,
-              style: Theme.of(dialog).textTheme.titleLarge,
+            GigPanel(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: SelectableText(
+                invite.code,
+                style: Theme.of(dialog).textTheme.titleMedium?.copyWith(
+                  letterSpacing: 0.8,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ],
         ),
@@ -132,7 +139,7 @@ class _SharedTaskListViewState extends State<_SharedTaskListView> {
             onPressed: () => Navigator.of(dialog).pop(true),
             child: const Text('Revoke code'),
           ),
-          FilledButton.icon(
+          GigButton(
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: invite.code));
               if (!dialog.mounted) return;
@@ -141,8 +148,8 @@ class _SharedTaskListViewState extends State<_SharedTaskListView> {
               );
               Navigator.of(dialog).pop(false);
             },
-            icon: const Icon(Icons.copy_outlined),
-            label: const Text('Copy code'),
+            icon: Icons.copy_outlined,
+            label: 'Copy code',
           ),
         ],
       ),
@@ -158,17 +165,18 @@ class _SharedTaskListViewState extends State<_SharedTaskListView> {
   Future<bool> _confirm(String title, String message, String action) async {
     return await showDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: Text(title),
+          builder: (context) => GigDialog(
+            title: title,
             content: Text(message),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
                 child: const Text('Cancel'),
               ),
-              FilledButton(
+              GigButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: Text(action),
+                label: action,
+                style: GigButtonStyle.danger,
               ),
             ],
           ),
@@ -200,27 +208,23 @@ class _SharedTaskListViewState extends State<_SharedTaskListView> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Shared list')),
-            body: const Center(
-              child: CircularProgressIndicator(
-                semanticsLabel: 'Checking shared list access',
-              ),
-            ),
+            appBar: const GigPageBar(title: Text('Shared list')),
+            body: const GigLoading('Checking shared list access'),
           );
         }
         final list = snapshot.data;
         if (snapshot.hasError || list == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Shared list')),
+            appBar: const GigPageBar(title: Text('Shared list')),
             body: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
+                    const GigFeedback(
                       'This shared list is unavailable. Check your connection or contact the list owner.',
-                      textAlign: TextAlign.center,
+                      error: true,
                     ),
                     TextButton(
                       onPressed: () => setState(
@@ -279,47 +283,63 @@ class _MembersSheet extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Text(
-              'List members',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: GigSectionTitle('List members'),
           ),
           if (isOwner) ...[
-            ListTile(
-              leading: const Icon(Icons.person_add_outlined),
-              title: const Text('Create invite code'),
-              onTap: () => _choose(context, 'invite'),
+            GigPanel(
+              child: Column(
+                children: [
+                  GigTile(
+                    icon: Icons.person_add_outlined,
+                    title: 'Create invite code',
+                    onTap: () => _choose(context, 'invite'),
+                  ),
+                  GigTile(
+                    icon: Icons.edit_outlined,
+                    title: 'Rename list',
+                    onTap: () => _choose(context, 'rename'),
+                  ),
+                ],
+              ),
             ),
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Rename list'),
-              onTap: () => _choose(context, 'rename'),
+            const SizedBox(height: 12),
+          ],
+          GigPanel(
+            child: Column(
+              children: [
+                for (final member in members)
+                  GigTile(
+                    icon: Icons.person_outline_rounded,
+                    title: member.key == uid
+                        ? '${member.value} (you)'
+                        : member.value,
+                    subtitle: member.key == list.ownerUid ? 'Owner' : 'Editor',
+                    trailing: isOwner && member.key != uid
+                        ? IconButton(
+                            tooltip: 'Remove ${member.value}',
+                            onPressed: () => _choose(
+                              context,
+                              'remove',
+                              memberUid: member.key,
+                            ),
+                            icon: const Icon(Icons.person_remove_outlined),
+                          )
+                        : null,
+                  ),
+              ],
+            ),
+          ),
+          if (!isOwner) ...[
+            const SizedBox(height: 12),
+            GigButton(
+              label: 'Leave list',
+              icon: Icons.logout_outlined,
+              style: GigButtonStyle.secondary,
+              onPressed: () => _choose(context, 'leave'),
             ),
           ],
-          for (final member in members)
-            ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: Text(
-                member.key == uid ? '${member.value} (you)' : member.value,
-              ),
-              subtitle: Text(member.key == list.ownerUid ? 'Owner' : 'Editor'),
-              trailing: isOwner && member.key != uid
-                  ? IconButton(
-                      tooltip: 'Remove ${member.value}',
-                      onPressed: () =>
-                          _choose(context, 'remove', memberUid: member.key),
-                      icon: const Icon(Icons.person_remove_outlined),
-                    )
-                  : null,
-            ),
-          if (!isOwner)
-            ListTile(
-              leading: const Icon(Icons.logout_outlined),
-              title: const Text('Leave list'),
-              onTap: () => _choose(context, 'leave'),
-            ),
         ],
       ),
     );

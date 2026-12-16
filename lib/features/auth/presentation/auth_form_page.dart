@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../shared/presentation/widgets/gigfire_components.dart';
 import '../../../shared/presentation/widgets/gigfire_wordmark.dart';
 import '../domain/auth_repository.dart';
 import 'auth_failure_message.dart';
@@ -126,121 +127,114 @@ class _AuthFormPageState extends State<AuthFormPage> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.surface,
-                        borderRadius: BorderRadius.circular(26),
-                        border: Border.all(color: colors.outlineVariant),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
-                        child: AutofillGroup(
-                          onDisposeAction: AutofillContextAction.cancel,
-                          child: Form(
-                            key: _form,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Semantics(
-                                  header: true,
-                                  child: Text(
-                                    title,
-                                    style: theme.textTheme.headlineSmall
-                                        ?.copyWith(fontWeight: FontWeight.w800),
+                    GigPanel(
+                      padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
+                      child: AutofillGroup(
+                        onDisposeAction: AutofillContextAction.cancel,
+                        child: Form(
+                          key: _form,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  title,
+                                  style: theme.textTheme.headlineMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.8,
+                                      ),
+                                ),
+                              ),
+                              if (_reset) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Enter the email address you use for GigFire.',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: colors.onSurfaceVariant,
                                   ),
                                 ),
-                                if (_reset) ...[
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'Enter the email address you use for GigFire.',
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: colors.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                                const SizedBox(height: 18),
+                              ],
+                              const SizedBox(height: 18),
+                              if (_register) ...[
+                                ProfileNameField(
+                                  controller: _name,
+                                  enabled: !busy,
+                                ),
+                                const SizedBox(height: 12),
+                              ],
+                              _emailField(enabled: !busy),
+                              if (!_reset) ...[
+                                const SizedBox(height: 12),
+                                _passwordField(enabled: !busy),
                                 if (_register) ...[
-                                  ProfileNameField(
-                                    controller: _name,
+                                  const SizedBox(height: 12),
+                                  _passwordField(
                                     enabled: !busy,
+                                    confirmation: true,
                                   ),
-                                  const SizedBox(height: 12),
-                                ],
-                                _emailField(enabled: !busy),
-                                if (!_reset) ...[
-                                  const SizedBox(height: 12),
-                                  _passwordField(enabled: !busy),
-                                  if (_register) ...[
-                                    const SizedBox(height: 12),
-                                    _passwordField(
-                                      enabled: !busy,
-                                      confirmation: true,
+                                ] else
+                                  Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    child: TextButton(
+                                      onPressed: busy
+                                          ? null
+                                          : () => widget.onForgotPassword?.call(
+                                              _email.text.trim(),
+                                            ),
+                                      child: const Text('Forgot password?'),
                                     ),
-                                  ] else
-                                    Align(
-                                      alignment: AlignmentDirectional.centerEnd,
-                                      child: TextButton(
-                                        onPressed: busy
-                                            ? null
-                                            : () => widget.onForgotPassword
-                                                  ?.call(_email.text.trim()),
-                                        child: const Text('Forgot password?'),
-                                      ),
-                                    ),
-                                ],
-                                if (state.failure
-                                    case final AuthFailure failure) ...[
-                                  const SizedBox(height: 12),
-                                  _AuthFeedback(
-                                    text: authFailureMessage(failure),
                                   ),
-                                ],
-                                if (_reset &&
-                                    state.status ==
-                                        AuthActionStatus.succeeded) ...[
-                                  const SizedBox(height: 12),
-                                  const _AuthFeedback(
-                                    text:
-                                        'If an account uses that email, a password reset link is on its way.',
-                                    isError: false,
-                                  ),
-                                ],
-                                const SizedBox(height: 16),
-                                FilledButton(
-                                  onPressed: busy ? null : _submit,
-                                  style: FilledButton.styleFrom(
-                                    minimumSize: const Size(0, 50),
-                                  ),
-                                  child: Text(
-                                    busy ? 'Please wait…' : submitLabel,
-                                  ),
+                              ],
+                              if (state.failure
+                                  case final AuthFailure failure) ...[
+                                const SizedBox(height: 12),
+                                GigFeedback(
+                                  authFailureMessage(failure),
+                                  error: true,
                                 ),
-                                if (!_reset) ...[
-                                  const SizedBox(height: 12),
-                                  Row(
-                                    children: [
-                                      const Expanded(child: Divider()),
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                        ),
-                                        child: Text(
-                                          'or',
-                                          style: theme.textTheme.labelMedium
-                                              ?.copyWith(
-                                                color: colors.onSurfaceVariant,
-                                              ),
-                                        ),
+                              ],
+                              if (_reset &&
+                                  state.status ==
+                                      AuthActionStatus.succeeded) ...[
+                                const SizedBox(height: 12),
+                                const GigFeedback(
+                                  'If an account uses that email, a password reset link is on its way.',
+                                ),
+                              ],
+                              const SizedBox(height: 16),
+                              GigButton(
+                                onPressed: _submit,
+                                busy: busy,
+                                icon: Icons.arrow_forward_rounded,
+                                label: busy ? 'Please wait…' : submitLabel,
+                              ),
+                              if (!_reset) ...[
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    const Expanded(child: Divider()),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
                                       ),
-                                      const Expanded(child: Divider()),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  _GoogleButton(
-                                    onPressed: busy
-                                        ? null
-                                        : _continueWithGoogle,
-                                  ),
+                                      child: Text(
+                                        'or',
+                                        style: theme.textTheme.labelMedium
+                                            ?.copyWith(
+                                              color: colors.onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ),
+                                    const Expanded(child: Divider()),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                _GoogleButton(
+                                  onPressed: busy ? null : _continueWithGoogle,
+                                ),
+                                if (_register) ...[
                                   const SizedBox(height: 8),
                                   Text(
                                     'Already have an email password? Link Google in Settings first.',
@@ -250,33 +244,31 @@ class _AuthFormPageState extends State<AuthFormPage> {
                                     ),
                                   ),
                                 ],
-                                const SizedBox(height: 6),
-                                Wrap(
-                                  alignment: WrapAlignment.center,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    if (!_reset)
-                                      Text(
-                                        _register
-                                            ? 'Already have an account?'
-                                            : 'New to GigFire?',
-                                      ),
-                                    TextButton(
-                                      onPressed: busy
-                                          ? null
-                                          : widget.onAlternate,
-                                      child: Text(
-                                        _reset
-                                            ? 'Back to login'
-                                            : (_register
-                                                  ? 'Log in'
-                                                  : 'Create an account'),
-                                      ),
-                                    ),
-                                  ],
-                                ),
                               ],
-                            ),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  if (!_reset)
+                                    Text(
+                                      _register
+                                          ? 'Already have an account?'
+                                          : 'New to GigFire?',
+                                    ),
+                                  TextButton(
+                                    onPressed: busy ? null : widget.onAlternate,
+                                    child: Text(
+                                      _reset
+                                          ? 'Back to login'
+                                          : (_register
+                                                ? 'Log in'
+                                                : 'Create an account'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -300,9 +292,10 @@ class _AuthFormPageState extends State<AuthFormPage> {
       autofillHints: const [AutofillHints.email],
       autocorrect: false,
       enableSuggestions: false,
-      decoration: const InputDecoration(
-        labelText: 'Email address',
-        border: OutlineInputBorder(),
+      decoration: gigFieldDecoration(
+        context,
+        label: 'Email address',
+        icon: Icons.mail_outline_rounded,
       ),
       onFieldSubmitted: _reset ? (_) => _submit() : null,
       validator: (value) {
@@ -333,11 +326,12 @@ class _AuthFormPageState extends State<AuthFormPage> {
       autocorrect: false,
       enableSuggestions: false,
       onFieldSubmitted: lastField ? (_) => _submit() : null,
-      decoration: InputDecoration(
-        labelText: confirmation ? 'Confirm password' : 'Password',
-        border: const OutlineInputBorder(),
+      decoration: gigFieldDecoration(
+        context,
+        label: confirmation ? 'Confirm password' : 'Password',
+        icon: Icons.lock_outline_rounded,
         helperText: _register && !confirmation ? 'At least 6 characters' : null,
-        suffixIcon: IconButton(
+        suffix: IconButton(
           onPressed: enabled
               ? () => setState(() {
                   if (confirmation) {
@@ -384,6 +378,7 @@ class _GoogleButton extends StatelessWidget {
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(0, 50),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         backgroundColor: dark ? const Color(0xFF131314) : Colors.white,
         foregroundColor: dark
             ? const Color(0xFFE3E3E3)
@@ -399,39 +394,6 @@ class _GoogleButton extends StatelessWidget {
         excludeFromSemantics: true,
       ),
       label: const Text('Continue with Google'),
-    );
-  }
-}
-
-class _AuthFeedback extends StatelessWidget {
-  const _AuthFeedback({required this.text, this.isError = true});
-
-  final String text;
-  final bool isError;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Semantics(
-      liveRegion: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          color: isError ? colors.errorContainer : colors.secondaryContainer,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Text(
-            text,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: isError
-                  ? colors.onErrorContainer
-                  : colors.onSecondaryContainer,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

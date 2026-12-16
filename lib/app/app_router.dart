@@ -14,6 +14,8 @@ import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../features/onboarding/presentation/onboarding_page.dart';
 import '../features/settings/presentation/settings_page.dart';
 import '../features/tasks/presentation/task_list_page.dart';
+import '../shared/presentation/widgets/gigfire_components.dart';
+import '../shared/presentation/widgets/gigfire_wordmark.dart';
 
 const _settingsRouteName = 'settings';
 const _sharedListsRouteName = 'shared-lists';
@@ -58,8 +60,13 @@ GoRouter createAppRouter() {
         path: _sessionPath,
         builder: (context, state) => const Scaffold(
           body: Center(
-            child: CircularProgressIndicator(
-              semanticsLabel: 'Restoring session',
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GigFireWordmark(),
+                SizedBox(height: 20),
+                GigLoading('Restoring session'),
+              ],
             ),
           ),
         ),

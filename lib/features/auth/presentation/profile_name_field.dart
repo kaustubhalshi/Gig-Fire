@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/presentation/widgets/gigfire_components.dart';
 import '../domain/user_profile_repository.dart';
 
 class ProfileNameField extends StatelessWidget {
@@ -25,9 +26,10 @@ class ProfileNameField extends StatelessWidget {
           ? TextInputAction.next
           : TextInputAction.done,
       autofillHints: const [AutofillHints.name],
-      decoration: const InputDecoration(
-        labelText: 'Full name',
-        border: OutlineInputBorder(),
+      decoration: gigFieldDecoration(
+        context,
+        label: 'Full name',
+        icon: Icons.person_outline_rounded,
       ),
       validator: (value) {
         final name = value?.trim() ?? '';
