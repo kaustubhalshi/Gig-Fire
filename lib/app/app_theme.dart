@@ -53,6 +53,7 @@ abstract final class AppTheme {
   }) {
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'DM Sans',
       colorScheme: colors.copyWith(
         primaryFixed: _paleCoral,
         primaryFixedDim: _darkModeCoral,

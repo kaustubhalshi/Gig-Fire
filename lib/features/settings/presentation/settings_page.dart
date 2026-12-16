@@ -2,7 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../shared/presentation/widgets/page_content.dart';
+import '../../auth/domain/auth_repository.dart';
+import '../../auth/presentation/bloc/auth_action_bloc.dart';
+import '../../auth/presentation/bloc/auth_session_cubit.dart';
+import '../../notifications/presentation/notification_cubit.dart';
+import '../../notifications/presentation/notification_settings_section.dart';
 import '../domain/theme_preferences.dart';
+import 'account_settings_section.dart';
 import 'bloc/theme_bloc.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -11,6 +17,8 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final uid = context.read<AuthSessionCubit>().uid;
+    final hasNotifications = context.read<NotificationCubit?>() != null;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -20,6 +28,10 @@ class SettingsPage extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (uid != null) ...[
+                  AccountSettingsSection(key: ValueKey(uid), uid: uid),
+                  const SizedBox(height: 24),
+                ],
                 Semantics(
                   header: true,
                   child: Text('Appearance', style: theme.textTheme.titleLarge),
@@ -73,10 +85,56 @@ class SettingsPage extends StatelessWidget {
                     ),
                   ),
                 ],
+                const SizedBox(height: 24),
+                if (hasNotifications) ...[
+                  const NotificationSettingsSection(),
+                  const SizedBox(height: 24),
+                ],
+                const _SignOutSection(),
               ],
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _SignOutSection extends StatelessWidget {
+  const _SignOutSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (context) => AuthActionBloc(context.read<AuthRepository>()),
+      child: BlocBuilder<AuthActionBloc, AuthActionState>(
+        builder: (context, state) {
+          final busy = state.status == AuthActionStatus.busy;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              OutlinedButton.icon(
+                onPressed: busy
+                    ? null
+                    : () => context.read<AuthActionBloc>().add(
+                        const SignOutRequested(),
+                      ),
+                icon: const Icon(Icons.logout_rounded),
+                label: Text(busy ? 'Signing out…' : 'Sign out'),
+              ),
+              if (state.status == AuthActionStatus.failed)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    'Couldn’t sign out. Try again.',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

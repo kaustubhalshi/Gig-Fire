@@ -21,6 +21,42 @@ service cloud.firestore {
         && (!('updatedAt' in task) || task.updatedAt is timestamp);
     }
 
+    function isValidProfile(profile) {
+      let provider = request.auth.token.firebase.sign_in_provider;
+      return profile.name is string
+        && profile.name.size() > 0 && profile.name.size() <= 120
+        && profile.email is string && profile.email == request.auth.token.email
+        && isValidPhotoUrl(profile.photoUrl)
+        && ((provider == 'google.com' && profile.loginType == 'google')
+          || (provider == 'password' && profile.loginType == 'email/password'))
+        && profile.createdAt is timestamp
+        && profile.lastLogin == timestamp.value(request.auth.token.auth_time * 1000);
+    }
+
+    function isValidPhotoUrl(url) {
+      return url == null || (url is string && url.size() <= 2048 && url.matches('https://[^ ]+'));
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['name', 'email', 'photoUrl', 'loginType', 'createdAt', 'lastLogin'])
+        && isValidProfile(request.resource.data)
+        && request.resource.data.createdAt == request.resource.data.lastLogin;
+      allow update: if isOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'email', 'photoUrl', 'loginType', 'createdAt', 'lastLogin'])
+        && isValidProfile(request.resource.data)
+        && (('createdAt' in resource.data)
+          ? request.resource.data.createdAt == resource.data.createdAt
+          : request.resource.data.createdAt == request.resource.data.lastLogin)
+        && (!('lastLogin' in resource.data) || request.resource.data.lastLogin >= resource.data.lastLogin);
+      allow update: if isOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photoUrl'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasAll(['photoUrl'])
+        && isValidPhotoUrl(request.resource.data.photoUrl);
+    }
+
     match /users/{uid}/lists/{listId} {
       allow read, write: if isOwner(uid);
 
