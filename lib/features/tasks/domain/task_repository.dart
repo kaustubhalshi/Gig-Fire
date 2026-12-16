@@ -7,7 +7,7 @@ typedef TaskFeed = ({
 });
 
 abstract interface class TaskRepository {
-  /// Watches the private list in ascending due-date order.
+  /// Watches the selected task list in ascending due-date order.
   Stream<TaskFeed> watchTasks(String uid);
 
   Future<void> createTask(String uid, TaskDetails details);

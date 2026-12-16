@@ -7,6 +7,7 @@ import 'app/gigfire_app.dart';
 import 'app/initialize_firebase.dart';
 import 'features/auth/data/firebase_auth_repository.dart';
 import 'features/auth/data/firestore_user_profile_repository.dart';
+import 'features/collaboration/data/firestore_shared_list_repository.dart';
 import 'features/notifications/data/android_notifications.dart';
 import 'features/notifications/data/local_reminder_preferences.dart';
 import 'features/notifications/presentation/notification_cubit.dart';
@@ -46,6 +47,7 @@ Future<void> main() async {
       authRepository: FirebaseAuthRepository(localPreferences),
       userProfiles: const FirestoreUserProfileRepository(),
       tasks: tasks,
+      sharedLists: const FirestoreSharedListRepository(),
       notifications: notifications,
     ),
   );

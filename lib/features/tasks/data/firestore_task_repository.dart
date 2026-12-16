@@ -4,15 +4,22 @@ import '../domain/task.dart';
 import '../domain/task_repository.dart';
 
 class FirestoreTaskRepository implements TaskRepository {
-  const FirestoreTaskRepository();
+  const FirestoreTaskRepository({this.sharedListId});
 
-  CollectionReference<Map<String, dynamic>> _tasks(String uid) =>
-      FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .collection('lists')
-          .doc('personal')
-          .collection('tasks');
+  final String? sharedListId;
+
+  CollectionReference<Map<String, dynamic>> _tasks(String uid) {
+    final firestore = FirebaseFirestore.instance;
+    final listId = sharedListId;
+    final list = listId == null
+        ? firestore
+              .collection('users')
+              .doc(uid)
+              .collection('lists')
+              .doc('personal')
+        : firestore.collection('sharedLists').doc(listId);
+    return list.collection('tasks');
+  }
 
   @override
   Stream<TaskFeed> watchTasks(String uid) async* {

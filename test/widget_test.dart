@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gigfire/app/gigfire_app.dart';
 import 'package:gigfire/features/auth/domain/auth_repository.dart';
 import 'package:gigfire/features/auth/domain/user_profile_repository.dart';
+import 'package:gigfire/features/collaboration/domain/shared_list_repository.dart';
 import 'package:gigfire/features/notifications/domain/due_reminder.dart';
 import 'package:gigfire/features/notifications/presentation/notification_cubit.dart';
 import 'package:gigfire/features/onboarding/domain/onboarding_preferences.dart';
@@ -16,6 +17,81 @@ import 'package:gigfire/features/tasks/presentation/bloc/task_list_cubit.dart';
 import 'package:gigfire/features/tasks/presentation/task_due_period.dart';
 
 void main() {
+  testWidgets(
+    'Shared lists support creation, invites, and tasks isolated from the personal list',
+    (tester) async {
+      final now = DateTime.now();
+      final personal = _TestTaskRepository([
+        _testTask(
+          'Personal invoice',
+          dueDate: now,
+          priority: TaskPriority.medium,
+        ),
+      ]);
+      final shared = _TestSharedListRepository();
+      addTearDown(personal.close);
+      addTearDown(shared.close);
+      await _launchApp(
+        tester,
+        _TestThemePreferences(ThemePreference.light),
+        tasks: personal,
+        sharedLists: shared,
+      );
+
+      await tester.tap(find.byTooltip('Shared lists'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New shared list'));
+      await tester.pumpAndSettle();
+      await _enterField(tester, 'List name', 'Weekend crew');
+      await tester.tap(find.text('Create list'));
+      await tester.pumpAndSettle();
+      expect(find.text('Weekend crew'), findsOneWidget);
+      expect(find.text('Personal invoice'), findsNothing);
+
+      await tester.tap(find.text('New task'));
+      await tester.pumpAndSettle();
+      await _enterField(tester, 'Task title', 'Pack shared equipment');
+      await tester.tap(find.text('Save task'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pack shared equipment'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('List members'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create invite code'));
+      await tester.pumpAndSettle();
+      expect(find.text(_TestSharedListRepository.code), findsOneWidget);
+      await tester.tap(find.text('Revoke code'));
+      await tester.pumpAndSettle();
+      expect(shared.revoked, isTrue);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Weekend crew'), findsOneWidget);
+      await tester.tap(find.text('Join with code'));
+      await tester.pumpAndSettle();
+      await _enterField(tester, 'Invite code', _TestSharedListRepository.code);
+      await tester.tap(find.text('Join list'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dispatch'), findsOneWidget);
+      expect(find.text('Pack shared equipment'), findsNothing);
+
+      await tester.tap(find.byTooltip('List members'));
+      await tester.pumpAndSettle();
+      expect(find.text('Create invite code'), findsNothing);
+      await tester.tap(find.text('Leave list'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Leave list'));
+      await tester.pumpAndSettle();
+      expect(find.text('Shared lists'), findsOneWidget);
+      expect(find.text('Dispatch'), findsNothing);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Personal invoice'), findsOneWidget);
+      expect(find.text('Pack shared equipment'), findsNothing);
+    },
+  );
+
   test('Due reminders group unfinished tasks by local calendar date', () {
     final today = DateTime(2026, 12, 16);
     final reminders = planDueReminders(
@@ -767,6 +843,7 @@ Future<void> _launchApp(
   UserProfileRepository? userProfiles,
   TaskRepository? tasks,
   NotificationCubit? notifications,
+  SharedListRepository? sharedLists,
 }) async {
   final initial = await preferences.load();
   final onboardingPreferences =
@@ -782,9 +859,91 @@ Future<void> _launchApp(
       userProfiles: userProfiles ?? _TestUserProfileRepository(),
       tasks: tasks ?? _TestTaskRepository(),
       notifications: notifications,
+      sharedLists: sharedLists,
     ),
   );
   await tester.pumpAndSettle();
+}
+
+class _TestSharedListRepository implements SharedListRepository {
+  static const code = 'AbCdEf1234567890GhIj';
+  final _lists = <String, SharedTaskList>{};
+  final _tasks = <String, _TestTaskRepository>{};
+  final _changes = StreamController<List<SharedTaskList>>.broadcast();
+  bool revoked = false;
+
+  @override
+  Stream<List<SharedTaskList>> watchLists(String uid) async* {
+    yield _lists.values.toList();
+    yield* _changes.stream;
+  }
+
+  @override
+  Stream<SharedTaskList?> watchList(String uid, String listId) =>
+      Stream.value(_lists[listId]);
+
+  @override
+  TaskRepository tasksFor(String listId) =>
+      _tasks.putIfAbsent(listId, _TestTaskRepository.new);
+
+  @override
+  Future<String> createList(String uid, String name) async {
+    _lists['crew'] = SharedTaskList(
+      id: 'crew',
+      name: name,
+      ownerUid: uid,
+      members: {uid: 'Worker'},
+    );
+    _changes.add(_lists.values.toList());
+    return 'crew';
+  }
+
+  @override
+  Future<void> renameList(String listId, String name) async {
+    final list = _lists[listId]!;
+    _lists[listId] = SharedTaskList(
+      id: listId,
+      name: name,
+      ownerUid: list.ownerUid,
+      members: list.members,
+    );
+    _changes.add(_lists.values.toList());
+  }
+
+  @override
+  Future<SharedListInvite> createInvite(String uid, String listId) async =>
+      (code: code, expiresAt: DateTime.now().add(const Duration(hours: 24)));
+
+  @override
+  Future<void> revokeInvite(String code) async => revoked = true;
+
+  @override
+  Future<String> joinList(String uid, String code) async {
+    if (code != _TestSharedListRepository.code) {
+      throw const InvalidSharedInvite();
+    }
+    _lists['dispatch'] = SharedTaskList(
+      id: 'dispatch',
+      name: 'Dispatch',
+      ownerUid: 'another-user',
+      members: {uid: 'Worker', 'another-user': 'Organizer'},
+    );
+    _changes.add(_lists.values.toList());
+    return 'dispatch';
+  }
+
+  @override
+  Future<void> removeMember(String listId, String memberUid) async {
+    if (memberUid == 'test-user') _lists.remove(listId);
+    _changes.add(_lists.values.toList());
+  }
+
+  Future<void> close() async {
+    for (final tasks in _tasks.values) {
+      await tasks.close();
+    }
+    await _changes.close();
+  }
 }
 
 class _TestNotificationGateway implements NotificationGateway {

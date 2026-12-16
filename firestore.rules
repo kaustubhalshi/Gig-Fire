@@ -65,5 +65,124 @@ service cloud.firestore {
         allow create, update: if isOwner(uid) && isValidTask(request.resource.data);
       }
     }
+
+    function sharedListPath(listId) {
+      return /databases/$(database)/documents/sharedLists/$(listId);
+    }
+
+    function sharedInvitePath(code) {
+      return /databases/$(database)/documents/sharedListInvites/$(code);
+    }
+
+    function isListOwner(listId) {
+      return request.auth != null
+        && get(sharedListPath(listId)).data.ownerUid == request.auth.uid;
+    }
+
+    function isListMember(listId) {
+      return request.auth != null
+        && request.auth.uid in get(sharedListPath(listId)).data.memberUids;
+    }
+
+    function validListName(name) {
+      return name is string && name.size() > 0 && name.size() <= 80;
+    }
+
+    function validMemberName(name) {
+      return name is string && name.size() > 0 && name.size() <= 120;
+    }
+
+    function validMembership(list) {
+      return list.memberUids is list
+        && list.memberNames is map
+        && list.memberUids.size() == list.memberUids.toSet().size()
+        && list.ownerUid in list.memberUids
+        && list.memberNames.keys().toSet() == list.memberUids.toSet();
+    }
+
+    function validInviteCode(code) {
+      return code is string && code.matches('[A-Za-z0-9]{20}');
+    }
+
+    function activeInvite(invite) {
+      return !('acceptedBy' in invite) && request.time < invite.expiresAt;
+    }
+
+    function validAdmission(listId, code) {
+      let before = get(sharedInvitePath(code)).data;
+      let after = getAfter(sharedInvitePath(code)).data;
+      return activeInvite(before)
+        && before.listId == listId && before.createdBy == resource.data.ownerUid
+        && after.acceptedBy == request.auth.uid;
+    }
+
+    function joiningSharedList(listId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let uid = request.auth.uid;
+      return after.diff(before).affectedKeys().hasOnly(['memberUids', 'memberNames', 'lastInviteCode'])
+        && !(uid in before.memberUids) && uid in after.memberUids
+        && after.memberUids.size() == before.memberUids.size() + 1
+        && after.memberUids.hasAll(before.memberUids)
+        && after.memberNames.diff(before.memberNames).affectedKeys().hasOnly([uid])
+        && validMemberName(after.memberNames[uid])
+        && validInviteCode(after.lastInviteCode) && validAdmission(listId, after.lastInviteCode);
+    }
+
+    function removingSharedMember() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let uid = request.auth.uid;
+      return after.diff(before).affectedKeys().hasOnly(['memberUids', 'memberNames'])
+        && after.memberUids.size() == before.memberUids.size() - 1
+        && after.memberUids.hasOnly(before.memberUids)
+        && after.memberNames.diff(before.memberNames).changedKeys().size() == 0
+        && (uid == before.ownerUid || (uid in before.memberUids && !(uid in after.memberUids)));
+    }
+
+    match /sharedLists/{listId} {
+      allow get, list: if request.auth != null && request.auth.uid in resource.data.memberUids;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['name', 'ownerUid', 'memberUids', 'memberNames'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid]
+        && validListName(request.resource.data.name)
+        && validMembership(request.resource.data)
+        && validMemberName(request.resource.data.memberNames[request.auth.uid]);
+      allow update: if request.auth != null && validMembership(request.resource.data)
+        && ((request.auth.uid == resource.data.ownerUid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+            && validListName(request.resource.data.name))
+          || joiningSharedList(listId) || removingSharedMember());
+
+      match /tasks/{taskId} {
+        allow read, delete: if isListMember(listId);
+        allow create, update: if isListMember(listId) && isValidTask(request.resource.data);
+      }
+    }
+
+    function inviteJoinsList(code) {
+      let list = sharedListPath(resource.data.listId);
+      let before = get(list).data;
+      let after = getAfter(list).data;
+      return !(request.auth.uid in before.memberUids)
+        && request.auth.uid in after.memberUids && after.lastInviteCode == code;
+    }
+
+    match /sharedListInvites/{code} {
+      allow get: if request.auth != null
+        && (resource.data.createdBy == request.auth.uid || activeInvite(resource.data));
+      allow create: if request.auth != null && validInviteCode(code)
+        && request.resource.data.keys().hasOnly(['listId', 'createdBy', 'expiresAt'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.listId is string && isListOwner(request.resource.data.listId)
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(7, 'd');
+      allow update: if request.auth != null && activeInvite(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acceptedBy'])
+        && request.resource.data.acceptedBy == request.auth.uid && inviteJoinsList(code);
+      allow delete: if request.auth != null && resource.data.createdBy == request.auth.uid;
+    }
   }
 }

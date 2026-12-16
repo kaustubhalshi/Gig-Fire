@@ -7,12 +7,17 @@ import '../features/auth/presentation/auth_form_page.dart';
 import '../features/auth/presentation/auth_video_shell.dart';
 import '../features/auth/presentation/bloc/auth_action_bloc.dart';
 import '../features/auth/presentation/bloc/auth_session_cubit.dart';
+import '../features/collaboration/domain/shared_list_repository.dart';
+import '../features/collaboration/presentation/shared_lists_page.dart';
+import '../features/collaboration/presentation/shared_task_list_page.dart';
 import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../features/onboarding/presentation/onboarding_page.dart';
 import '../features/settings/presentation/settings_page.dart';
 import '../features/tasks/presentation/task_list_page.dart';
 
 const _settingsRouteName = 'settings';
+const _sharedListsRouteName = 'shared-lists';
+const _sharedListRouteName = 'shared-list';
 const _onboardingPath = '/onboarding';
 const _sessionPath = '/session';
 const _loginPath = '/login';
@@ -99,13 +104,45 @@ GoRouter createAppRouter() {
       GoRoute(
         path: '/',
         builder: (context, state) => TaskListPage(
-          onOpenSettings: () => context.goNamed(_settingsRouteName),
+          actions: [
+            if (context.read<SharedListRepository?>() != null)
+              IconButton(
+                tooltip: 'Shared lists',
+                onPressed: () => context.goNamed(_sharedListsRouteName),
+                icon: const Icon(Icons.groups_outlined),
+              ),
+            IconButton(
+              tooltip: 'Settings',
+              onPressed: () => context.goNamed(_settingsRouteName),
+              icon: const Icon(Icons.settings_outlined),
+            ),
+          ],
         ),
         routes: [
           GoRoute(
             path: 'settings',
             name: _settingsRouteName,
             builder: (context, state) => const SettingsPage(),
+          ),
+          GoRoute(
+            path: 'shared-lists',
+            name: _sharedListsRouteName,
+            builder: (context, state) => SharedListsPage(
+              onOpenList: (listId) => context.goNamed(
+                _sharedListRouteName,
+                pathParameters: {'listId': listId},
+              ),
+            ),
+            routes: [
+              GoRoute(
+                path: ':listId',
+                name: _sharedListRouteName,
+                builder: (context, state) => SharedTaskListPage(
+                  listId: state.pathParameters['listId']!,
+                  onLeave: () => context.goNamed(_sharedListsRouteName),
+                ),
+              ),
+            ],
           ),
         ],
       ),

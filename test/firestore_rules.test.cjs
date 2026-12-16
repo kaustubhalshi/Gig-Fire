@@ -282,6 +282,104 @@ test('the owner cannot write tasks with invalid priority, completion, or due-dat
   }
 });
 
+test('shared lists require an atomic one-time invite and revoke task access when a member is removed', async () => {
+  const outsider = await registerUser();
+  const id = randomUUID();
+  const list = `sharedLists/${id}`;
+  const task = `${list}/tasks/delivery`;
+  const code = randomUUID().replaceAll('-', '').slice(0, 20);
+  const invite = `sharedListInvites/${code}`;
+  const ownerMembership = sharedMembers(owner);
+  const joinedMembership = sharedMembers(owner, otherUser);
+
+  const write = (path, user, fields) => documentRequest(path, { user, method: 'PATCH', fields });
+  const expectStatus = async (request, status) => {
+    const response = await request;
+    assert.equal(response.status, status, await response.text());
+  };
+
+  await expectStatus(write(list, owner, { name: { stringValue: 'Launch' }, ownerUid: { stringValue: owner.localId }, ...ownerMembership }), 200);
+  await expectStatus(write(task, owner, taskFields()), 200);
+  await expectStatus(documentRequest(list, { user: otherUser }), 403);
+  await expectStatus(documentRequest(`${list}/tasks?orderBy=dueDate`, { user: otherUser }), 403);
+  await expectStatus(documentRequest(task, {}), 403);
+
+  const invitation = {
+    listId: { stringValue: id }, createdBy: { stringValue: owner.localId },
+    expiresAt: { timestampValue: new Date(Date.now() + 60_000).toISOString() },
+  };
+  await expectStatus(write(invite, otherUser, { ...invitation, createdBy: { stringValue: otherUser.localId } }), 403);
+  await expectStatus(write(invite, owner, invitation), 200);
+  await expectStatus(documentRequest('sharedListInvites', { user: otherUser }), 403);
+  await expectStatus(documentRequest(invite, { user: otherUser }), 200);
+  await expectStatus(documentRequest(invite, {}), 403);
+
+  const listJoin = { ...joinedMembership, lastInviteCode: { stringValue: code } };
+  const inviteJoin = { acceptedBy: { stringValue: otherUser.localId } };
+  await expectStatus(commitChanges(otherUser, [[list, listJoin]]), 403);
+  await expectStatus(commitChanges(otherUser, [[invite, inviteJoin]]), 403);
+  await expectStatus(commitChanges(otherUser, [[list, listJoin], [invite, inviteJoin]]), 200);
+  await expectStatus(documentRequest(invite, { user: outsider }), 403);
+  await expectStatus(commitChanges(outsider, [
+    [list, { ...sharedMembers(owner, otherUser, outsider), lastInviteCode: { stringValue: code } }],
+    [invite, { acceptedBy: { stringValue: outsider.localId } }],
+  ]), 403);
+
+  const catalog = await fetch(`${documentsUrl}:runQuery`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${otherUser.idToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: 'sharedLists' }],
+      where: { fieldFilter: { field: { fieldPath: 'memberUids' }, op: 'ARRAY_CONTAINS', value: { stringValue: otherUser.localId } } },
+    } }),
+  });
+  assert.equal(catalog.status, 200);
+  assert.ok((await catalog.json()).some(({ document }) => document?.name.endsWith(`/${list}`)));
+
+  await expectStatus(documentRequest(`${list}/tasks?orderBy=dueDate`, { user: otherUser }), 200);
+  await expectStatus(write(`${task}?updateMask.fieldPaths=completed`, otherUser, { completed: { booleanValue: true } }), 200);
+  await expectStatus(write(`${list}/tasks/invoice`, otherUser, taskFields()), 200);
+  await expectStatus(documentRequest(`${list}/tasks/invoice`, { user: otherUser, method: 'DELETE' }), 200);
+  const updated = await documentRequest(task, { user: owner });
+  assert.equal((await updated.json()).fields.completed.booleanValue, true);
+  await expectStatus(write(`${list}?updateMask.fieldPaths=name`, otherUser, { name: { stringValue: 'Changed' } }), 403);
+  await expectStatus(write(`${list}?updateMask.fieldPaths=name`, owner, { name: { stringValue: 'Updated launch' } }), 200);
+  await expectStatus(commitChanges(otherUser, [[list, { ownerUid: { stringValue: otherUser.localId }, ...sharedMembers(otherUser) }]]), 403);
+  await expectStatus(commitChanges(owner, [[list, ownerMembership]]), 200);
+  await expectStatus(documentRequest(list, { user: otherUser }), 403);
+  await expectStatus(write(task, otherUser, taskFields()), 403);
+  await expectStatus(documentRequest(task, { user: owner }), 200);
+
+  const secondCode = randomUUID().replaceAll('-', '').slice(0, 20);
+  const secondInvite = `sharedListInvites/${secondCode}`;
+  await expectStatus(write(secondInvite, owner, invitation), 200);
+  await expectStatus(commitChanges(otherUser, [
+    [list, { ...joinedMembership, lastInviteCode: { stringValue: secondCode } }],
+    [secondInvite, inviteJoin],
+  ]), 200);
+  await expectStatus(commitChanges(otherUser, [[list, ownerMembership]]), 200);
+  await expectStatus(documentRequest(task, { user: otherUser }), 403);
+});
+
+function sharedMembers(...users) {
+  return {
+    memberUids: { arrayValue: { values: users.map((user) => ({ stringValue: user.localId })) } },
+    memberNames: { mapValue: { fields: Object.fromEntries(users.map((user, index) => [user.localId, { stringValue: `Worker ${index + 1}` }])) } },
+  };
+}
+
+function commitChanges(user, changes) {
+  return fetch(`${documentsUrl}:commit`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${user.idToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: changes.map(([path, fields]) => ({
+      update: { name: `${databasePath}/documents/${path}`, fields },
+      updateMask: { fieldPaths: Object.keys(fields) },
+      currentDocument: { exists: true },
+    })) }),
+  });
+}
+
 function registerUser() {
   return authenticate('signUp', `${randomUUID()}@example.test`);
 }

@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/domain/user_profile_repository.dart';
 import '../features/auth/presentation/bloc/auth_session_cubit.dart';
+import '../features/collaboration/domain/shared_list_repository.dart';
 import '../features/notifications/presentation/notification_cubit.dart';
 import '../features/onboarding/domain/onboarding_preferences.dart';
 import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -24,6 +25,7 @@ class GigFireApp extends StatefulWidget {
     required this.authRepository,
     required this.userProfiles,
     required this.tasks,
+    this.sharedLists,
     this.notifications,
     super.key,
   });
@@ -35,6 +37,7 @@ class GigFireApp extends StatefulWidget {
   final AuthRepository authRepository;
   final UserProfileRepository userProfiles;
   final TaskRepository tasks;
+  final SharedListRepository? sharedLists;
   final NotificationCubit? notifications;
 
   @override
@@ -73,6 +76,8 @@ class _GigFireAppState extends State<GigFireApp> {
         RepositoryProvider.value(value: widget.authRepository),
         RepositoryProvider.value(value: widget.userProfiles),
         RepositoryProvider.value(value: widget.tasks),
+        if (widget.sharedLists case final sharedLists?)
+          RepositoryProvider.value(value: sharedLists),
       ],
       child: MultiBlocProvider(
         providers: [

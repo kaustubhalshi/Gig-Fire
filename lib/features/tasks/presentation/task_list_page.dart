@@ -14,9 +14,16 @@ import 'task_due_period.dart';
 import 'task_editor_page.dart';
 
 class TaskListPage extends StatelessWidget {
-  const TaskListPage({required this.onOpenSettings, super.key});
+  const TaskListPage({
+    this.title = 'My tasks',
+    this.repository,
+    this.actions = const [],
+    super.key,
+  });
 
-  final VoidCallback onOpenSettings;
+  final String title;
+  final TaskRepository? repository;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -25,16 +32,27 @@ class TaskListPage extends StatelessWidget {
 
     return BlocProvider(
       key: ValueKey(uid),
-      create: (context) => TaskListCubit(context.read<TaskRepository>(), uid),
-      child: _TaskListView(onOpenSettings: onOpenSettings),
+      create: (context) =>
+          TaskListCubit(repository ?? context.read<TaskRepository>(), uid),
+      child: _TaskListView(
+        title: title,
+        personal: repository == null,
+        actions: actions,
+      ),
     );
   }
 }
 
 class _TaskListView extends StatefulWidget {
-  const _TaskListView({required this.onOpenSettings});
+  const _TaskListView({
+    required this.title,
+    required this.personal,
+    required this.actions,
+  });
 
-  final VoidCallback onOpenSettings;
+  final String title;
+  final bool personal;
+  final List<Widget> actions;
 
   @override
   State<_TaskListView> createState() => _TaskListViewState();
@@ -125,14 +143,10 @@ class _TaskListViewState extends State<_TaskListView>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const GigFireWordmark(),
-        actions: [
-          IconButton(
-            tooltip: 'Settings',
-            onPressed: widget.onOpenSettings,
-            icon: const Icon(Icons.settings_outlined),
-          ),
-        ],
+        title: widget.personal
+            ? const GigFireWordmark()
+            : const Text('Shared list'),
+        actions: widget.actions,
       ),
       floatingActionButton: MediaQuery.viewInsetsOf(context).bottom > 0
           ? null
@@ -186,7 +200,7 @@ class _TaskListViewState extends State<_TaskListView>
                             Semantics(
                               header: true,
                               child: Text(
-                                'My tasks',
+                                widget.title,
                                 style: Theme.of(
                                   context,
                                 ).textTheme.headlineMedium,
@@ -221,7 +235,7 @@ class _TaskListViewState extends State<_TaskListView>
                                   FocusScope.of(context).unfocus(),
                             ),
                             const SizedBox(height: 16),
-                            const _ProfileStatusBanner(),
+                            if (widget.personal) const _ProfileStatusBanner(),
                             _TaskFilters(filters: state.filters),
                             if (state.feed?.hasPendingWrites == true) ...[
                               const SizedBox(height: 12),
