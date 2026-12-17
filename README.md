@@ -1,6 +1,6 @@
 # GigFire
 
-GigFire is an Android task planner for freelancers and gig workers. Keep track of client deadlines in your personal list and share a task list when a job involves other people.
+GigFire is a task planner for freelancers and gig workers. Keep track of client deadlines in your personal list and share a task list when a job involves other people.
 
 ![GigFire banner with coral and mint task cards and the tagline “Plan your work.”](assets/branding/gigfire-play-feature-graphic.png)
 
