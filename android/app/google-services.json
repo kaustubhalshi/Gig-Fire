@@ -22,6 +22,22 @@
           }
         },
         {
+          "client_id": "818121352336-hm2q6rt45ii61fh5mniltatm3l9eb5fi.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.kaustubh.gigfire",
+            "certificate_hash": "5805654e75eddfc4b8f707c000eb40316a2514bd"
+          }
+        },
+        {
+          "client_id": "818121352336-ns8lncgsc08tjhc82isp66vsnep85lai.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.kaustubh.gigfire",
+            "certificate_hash": "5bee26b233ff6f77d1790e547b53339bd699a637"
+          }
+        },
+        {
           "client_id": "818121352336-50sk880oghlgj91tmem3sp6pn2n4m96t.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -37,6 +53,13 @@
             {
               "client_id": "818121352336-07ict7ikrbq0ctrp4notqkuqknuf9pps.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "818121352336-4vd8o4n14b6ik5dsc6ffhqji43najd9h.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.kaustubh.gigfire"
+              }
             }
           ]
         }

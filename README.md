@@ -20,27 +20,19 @@ GigFire is an Android task planner for freelancers and gig workers. Keep track o
 - **Set reminders.** Choose a time to get one local reminder on days with unfinished tasks due. With notifications enabled, a successful sign-in also triggers a welcome push to the Android device that signed in.
 - **Make it yours.** Sign in with email or Google, reset your password, add a profile photo, and choose light, dark, or system appearance. A three-page onboarding introduces the app on first launch.
 
+## Download from Google Play
+
+1. Request tester access from the project maintainer and privately share the email address you use for Google Play.
+2. Once the maintainer adds your email, open the testing link they share and opt in with that Google account.
+3. Install GigFire from Google Play on your Android phone using the same account.
+
 ## Run locally
 
-You’ll need Flutter with Dart 3.11.5 or newer, the Android SDK, and an Android device or emulator. Use a device or emulator with Google Play services to test Google sign-in and push notifications.
-
-1. In your Firebase project, register Android package `com.kaustubh.gigfire` and place that app’s `google-services.json` in `android/app/`.
-2. Enable Email/Password and Google in Firebase Authentication. Add the SHA-1 fingerprint for the signing key used by your test build, then refresh `google-services.json`.
-3. Create the default Cloud Firestore database and enable Cloud Storage. Set up the project’s rules and welcome notification function using the commands below. The function uses Node.js 22 and runs in `asia-south1`.
-
-   ```sh
-   cd functions
-   npm ci
-   cd ..
-   npx firebase-tools deploy --only firestore:rules,storage,functions:sendSignInWelcome --project YOUR_FIREBASE_PROJECT_ID
-   ```
-
-4. Start the app from the repository root.
-
-   ```sh
-   flutter pub get
-   flutter run
-   ```
+```sh
+flutter clean
+flutter pub get
+flutter run
+```
 
 ## Project structure
 
