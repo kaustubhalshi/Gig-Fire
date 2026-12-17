@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -117,9 +119,28 @@ class AndroidNotifications implements NotificationGateway {
   }
 
   @override
-  Future<String?> pushToken() async {
-    if (!await requestPermission()) return null;
-    return FirebaseMessaging.instance.getToken();
+  Future<void> sendSignInWelcome(String uid) async {
+    try {
+      final auth = FirebaseAuth.instance;
+      if (_opened.isClosed || auth.currentUser?.uid != uid) return;
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token == null ||
+          token.isEmpty ||
+          _opened.isClosed ||
+          auth.currentUser?.uid != uid) {
+        return;
+      }
+
+      await FirebaseFunctions.instanceFor(
+        region: 'asia-south1',
+      ).httpsCallable('sendSignInWelcome').call({'uid': uid, 'token': token});
+    } on FirebaseFunctionsException catch (error) {
+      debugPrint(
+        'Unable to send the GigFire sign-in notification (${error.code}).',
+      );
+    } on Exception {
+      debugPrint('Unable to send the GigFire sign-in notification.');
+    }
   }
 
   @override

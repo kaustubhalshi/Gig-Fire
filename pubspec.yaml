@@ -48,6 +48,7 @@ dependencies:
   image_picker: ^1.2.4
   flutter_local_notifications: 20.1.0
   timezone: ^0.10.1
+  cloud_functions: 6.5.0
 
 dev_dependencies:
   flutter_test:
@@ -76,6 +77,10 @@ flutter:
   assets:
     - assets/auth/auth_loop.mp4
     - assets/auth/auth_poster.jpg
+    - assets/auth/register_loop.mp4
+    - assets/auth/register_poster.jpg
+    - assets/auth/reset_loop.mp4
+    - assets/auth/reset_poster.jpg
     - assets/auth/google_logo.png
     - assets/fonts/LICENSE-DMSans.txt
     - assets/fonts/LICENSE-Caveat.txt

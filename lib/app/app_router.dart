@@ -71,42 +71,37 @@ GoRouter createAppRouter() {
           ),
         ),
       ),
-      ShellRoute(
-        builder: (context, state, child) => AuthVideoShell(child: child),
-        routes: [
-          GoRoute(
-            path: _loginPath,
-            builder: (context, state) => _withAuthActions(
-              AuthFormPage(
-                mode: AuthFormMode.login,
-                onAlternate: () => context.go(_registerPath),
-                onForgotPassword: (email) =>
-                    context.push(_resetPath, extra: email),
-              ),
-            ),
+      GoRoute(
+        path: _loginPath,
+        builder: (context, state) => _authPage(
+          AuthVideoScene.login,
+          AuthFormPage(
+            mode: AuthFormMode.login,
+            onAlternate: () => context.go(_registerPath),
+            onForgotPassword: (email) => context.push(_resetPath, extra: email),
           ),
-          GoRoute(
-            path: _registerPath,
-            builder: (context, state) => _withAuthActions(
-              AuthFormPage(
-                mode: AuthFormMode.register,
-                onAlternate: () => context.go(_loginPath),
-              ),
-            ),
+        ),
+      ),
+      GoRoute(
+        path: _registerPath,
+        builder: (context, state) => _authPage(
+          AuthVideoScene.registration,
+          AuthFormPage(
+            mode: AuthFormMode.register,
+            onAlternate: () => context.go(_loginPath),
           ),
-          GoRoute(
-            path: _resetPath,
-            builder: (context, state) => _withAuthActions(
-              AuthFormPage(
-                mode: AuthFormMode.reset,
-                initialEmail: state.extra is String
-                    ? state.extra as String
-                    : '',
-                onAlternate: () => context.go(_loginPath),
-              ),
-            ),
+        ),
+      ),
+      GoRoute(
+        path: _resetPath,
+        builder: (context, state) => _authPage(
+          AuthVideoScene.passwordReset,
+          AuthFormPage(
+            mode: AuthFormMode.reset,
+            initialEmail: state.extra is String ? state.extra as String : '',
+            onAlternate: () => context.go(_loginPath),
           ),
-        ],
+        ),
       ),
       GoRoute(
         path: '/',
@@ -157,7 +152,10 @@ GoRouter createAppRouter() {
   );
 }
 
-Widget _withAuthActions(Widget child) => BlocProvider(
-  create: (context) => AuthActionBloc(context.read<AuthRepository>()),
-  child: child,
+Widget _authPage(AuthVideoScene scene, Widget form) => AuthVideoShell(
+  scene: scene,
+  child: BlocProvider(
+    create: (context) => AuthActionBloc(context.read<AuthRepository>()),
+    child: form,
+  ),
 );

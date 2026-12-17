@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gigfire/app/gigfire_app.dart';
 import 'package:gigfire/features/auth/domain/auth_repository.dart';
 import 'package:gigfire/features/auth/domain/user_profile_repository.dart';
+import 'package:gigfire/features/auth/presentation/auth_video_shell.dart';
 import 'package:gigfire/features/collaboration/domain/shared_list_repository.dart';
 import 'package:gigfire/features/notifications/domain/due_reminder.dart';
 import 'package:gigfire/features/notifications/presentation/notification_cubit.dart';
@@ -19,13 +20,100 @@ import 'package:gigfire/features/tasks/presentation/task_due_period.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('Sign-in requests notification permission only when needed', (
+  testWidgets(
+    'Each authentication screen uses its own video and reduced-motion poster',
+    (tester) async {
+      await _openLogin(tester);
+
+      void expectScene(AuthVideoScene scene) {
+        final shell = tester.widget<AuthVideoShell>(
+          find.byType(AuthVideoShell),
+        );
+        expect(shell.scene, scene);
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Image && widget.image == AssetImage(scene.poster),
+          ),
+          findsOneWidget,
+        );
+      }
+
+      expectScene(AuthVideoScene.login);
+      await tester.ensureVisible(find.text('Create an account'));
+      await tester.tap(find.text('Create an account'));
+      await tester.pumpAndSettle();
+      expectScene(AuthVideoScene.registration);
+
+      await tester.ensureVisible(find.text('Log in'));
+      await tester.tap(find.text('Log in'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Forgot password?'));
+      await tester.tap(find.text('Forgot password?'));
+      await tester.pumpAndSettle();
+      expectScene(AuthVideoScene.passwordReset);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expectScene(AuthVideoScene.login);
+      expect(
+        AuthVideoScene.values.map((scene) => scene.clip).toSet(),
+        hasLength(3),
+      );
+    },
+  );
+
+  testWidgets(
+    'Sign-in sends the welcome after checking notification permission',
+    (tester) async {
+      _disableTestAnimations(tester);
+      final auth = _TestAuthRepository(signedIn: false);
+      final tasks = _TestTaskRepository();
+      final gateway = _TestNotificationGateway();
+      final notifications = NotificationCubit(
+        gateway,
+        _TestReminderPreferences(),
+        tasks,
+      );
+      addTearDown(auth.close);
+      addTearDown(tasks.close);
+      await _launchApp(
+        tester,
+        _TestThemePreferences(ThemePreference.light),
+        auth: auth,
+        tasks: tasks,
+        notifications: notifications,
+      );
+      expect(gateway.permissionRequests, 0);
+      expect(gateway.welcomes, isEmpty);
+
+      final google = find.text('Continue with Google');
+      await tester.ensureVisible(google);
+      await tester.tap(google);
+      await tester.pumpAndSettle();
+
+      expect(find.text('My tasks'), findsOneWidget);
+      expect(gateway.permissionRequests, 1);
+      expect(notifications.state.allowed, isTrue);
+      expect(gateway.welcomes, ['test-user']);
+
+      await auth.signOut();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(google);
+      await tester.tap(google);
+      await tester.pumpAndSettle();
+      expect(gateway.permissionRequests, 1);
+      expect(gateway.welcomes, ['test-user', 'test-user']);
+    },
+  );
+
+  testWidgets('Declining notification permission skips the sign-in welcome', (
     tester,
   ) async {
     _disableTestAnimations(tester);
     final auth = _TestAuthRepository(signedIn: false);
     final tasks = _TestTaskRepository();
-    final gateway = _TestNotificationGateway();
+    final gateway = _TestNotificationGateway()..grantWhenAsked = false;
     final notifications = NotificationCubit(
       gateway,
       _TestReminderPreferences(),
@@ -40,23 +128,13 @@ void main() {
       tasks: tasks,
       notifications: notifications,
     );
-    expect(gateway.permissionRequests, 0);
 
-    final google = find.text('Continue with Google');
-    await tester.ensureVisible(google);
-    await tester.tap(google);
+    await auth.signIn(email: 'gigfire@example.test', password: 'test-password');
     await tester.pumpAndSettle();
 
     expect(find.text('My tasks'), findsOneWidget);
     expect(gateway.permissionRequests, 1);
-    expect(notifications.state.allowed, isTrue);
-
-    await auth.signOut();
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(google);
-    await tester.tap(google);
-    await tester.pumpAndSettle();
-    expect(gateway.permissionRequests, 1);
+    expect(gateway.welcomes, isEmpty);
   });
 
   testWidgets(
@@ -200,11 +278,13 @@ void main() {
       await tester.pumpAndSettle();
       final setting = find.text('Due-date reminders');
       await tester.ensureVisible(setting);
+      expect(find.text('Copy FCM test token'), findsNothing);
       await tester.tap(setting);
       await tester.pumpAndSettle();
 
       final day = reminderDayId(due);
       expect(gateway.permissionRequests, 1);
+      expect(gateway.welcomes, isEmpty);
       expect(gateway.uid, 'test-user');
       expect(gateway.reminders[day]?.taskCount, 2);
       expect(gateway.reminders[day]?.at.hour, 9);
@@ -1022,8 +1102,10 @@ class _TestSharedListRepository implements SharedListRepository {
 
 class _TestNotificationGateway implements NotificationGateway {
   final taps = StreamController<void>.broadcast();
+  final welcomes = <String>[];
   int permissionRequests = 0;
   bool allowed = false;
+  bool grantWhenAsked = true;
   String? uid;
   Map<int, DueReminder> reminders = {};
 
@@ -1036,11 +1118,13 @@ class _TestNotificationGateway implements NotificationGateway {
   @override
   Future<bool> requestPermission() async {
     permissionRequests++;
-    return allowed = true;
+    return allowed = grantWhenAsked;
   }
 
   @override
-  Future<String?> pushToken() async => null;
+  Future<void> sendSignInWelcome(String uid) async {
+    welcomes.add(uid);
+  }
 
   @override
   Future<void> reconcileReminders({

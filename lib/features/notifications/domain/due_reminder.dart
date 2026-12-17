@@ -43,7 +43,7 @@ abstract interface class NotificationGateway {
 
   Future<bool> requestPermission();
 
-  Future<String?> pushToken();
+  Future<void> sendSignInWelcome(String uid);
 
   Future<void> reconcileReminders({
     required String? uid,

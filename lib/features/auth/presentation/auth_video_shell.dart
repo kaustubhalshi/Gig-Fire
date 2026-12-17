@@ -4,9 +4,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
-class AuthVideoShell extends StatelessWidget {
-  const AuthVideoShell({required this.child, super.key});
+enum AuthVideoScene {
+  login('assets/auth/reset_loop.mp4', 'assets/auth/reset_poster.jpg'),
+  registration(
+    'assets/auth/register_loop.mp4',
+    'assets/auth/register_poster.jpg',
+  ),
+  passwordReset('assets/auth/auth_loop.mp4', 'assets/auth/auth_poster.jpg');
 
+  const AuthVideoScene(this.clip, this.poster);
+
+  final String clip;
+  final String poster;
+}
+
+class AuthVideoShell extends StatelessWidget {
+  const AuthVideoShell({required this.scene, required this.child, super.key});
+
+  final AuthVideoScene scene;
   final Widget child;
 
   @override
@@ -18,7 +33,7 @@ class AuthVideoShell extends StatelessWidget {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            const _AuthVideoBackground(),
+            _AuthVideoBackground(key: ValueKey(scene), scene: scene),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -42,7 +57,9 @@ class AuthVideoShell extends StatelessWidget {
 }
 
 class _AuthVideoBackground extends StatefulWidget {
-  const _AuthVideoBackground();
+  const _AuthVideoBackground({required this.scene, super.key});
+
+  final AuthVideoScene scene;
 
   @override
   State<_AuthVideoBackground> createState() => _AuthVideoBackgroundState();
@@ -52,6 +69,7 @@ class _AuthVideoBackgroundState extends State<_AuthVideoBackground> {
   VideoPlayerController? _player;
   late final AppLifecycleListener _lifecycle;
   bool _reduceMotion = true;
+  bool _isCurrent = false;
   bool _ready = false;
 
   @override
@@ -66,9 +84,10 @@ class _AuthVideoBackgroundState extends State<_AuthVideoBackground> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
-    if (!_reduceMotion && _player == null) {
+    _isCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    if (!_reduceMotion && _isCurrent && _player == null) {
       final player = VideoPlayerController.asset(
-        'assets/auth/auth_loop.mp4',
+        widget.scene.clip,
         videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
       );
       _player = player;
@@ -100,6 +119,7 @@ class _AuthVideoBackgroundState extends State<_AuthVideoBackground> {
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     final shouldPlay =
         !_reduceMotion &&
+        _isCurrent &&
         (lifecycle == null || lifecycle == AppLifecycleState.resumed);
     try {
       if (shouldPlay) {
@@ -139,7 +159,7 @@ class _AuthVideoBackgroundState extends State<_AuthVideoBackground> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset('assets/auth/auth_poster.jpg', fit: BoxFit.cover),
+            Image.asset(widget.scene.poster, fit: BoxFit.cover),
             if (_ready && !_reduceMotion && player != null)
               ClipRect(
                 child: FittedBox(

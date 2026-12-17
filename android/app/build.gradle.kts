@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -9,6 +11,15 @@ plugins {
 if (file("google-services.json").isFile) {
     apply(plugin = "com.google.gms.google-services")
 }
+
+val uploadKey = Properties()
+val uploadKeyProperties = rootProject.file("key.properties")
+if (uploadKeyProperties.isFile) {
+    uploadKeyProperties.inputStream().use { uploadKey.load(it) }
+}
+
+val missingUploadKeyProperties = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .filter { uploadKey.getProperty(it).isNullOrBlank() }
 
 android {
     namespace = "com.kaustubh.gigfire"
@@ -36,11 +47,27 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = uploadKey.getProperty("storeFile")?.takeIf { it.isNotBlank() }
+                ?.let { rootProject.file(it) }
+            storePassword = uploadKey.getProperty("storePassword")
+            keyAlias = uploadKey.getProperty("keyAlias")
+            keyPassword = uploadKey.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(missingUploadKeyProperties.isEmpty()) {
+            "Set ${missingUploadKeyProperties.joinToString()} in android/key.properties to sign the release build."
         }
     }
 }

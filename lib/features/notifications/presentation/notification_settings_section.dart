@@ -1,6 +1,4 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../shared/presentation/widgets/gigfire_components.dart';
@@ -18,25 +16,6 @@ class NotificationSettingsSection extends StatelessWidget {
     );
     if (context.mounted && selected != null) {
       await notifications.setReminder(selected.hour * 60 + selected.minute);
-    }
-  }
-
-  Future<void> _copyToken(BuildContext context) async {
-    var message = 'Couldn’t get the FCM test token.';
-    try {
-      final token = await context.read<NotificationCubit>().pushToken();
-      if (!context.mounted) return;
-      if (token != null) {
-        await Clipboard.setData(ClipboardData(text: token));
-        message = 'FCM test token copied.';
-      }
-    } on Exception {
-      // Keep the error available for users who want to retry.
-    }
-    if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -96,13 +75,6 @@ class NotificationSettingsSection extends StatelessWidget {
                         ).format(context),
                       ),
                       onTap: () => _pickTime(context, minute),
-                    ),
-                  if (kDebugMode)
-                    GigTile(
-                      enabled: !state.busy,
-                      icon: Icons.content_copy_outlined,
-                      title: 'Copy FCM test token',
-                      onTap: () => _copyToken(context),
                     ),
                   if (state.busy)
                     const Padding(

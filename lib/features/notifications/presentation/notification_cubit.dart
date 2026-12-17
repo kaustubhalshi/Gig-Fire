@@ -54,6 +54,9 @@ class NotificationCubit extends Cubit<NotificationState> {
         reminderMinute: minute,
         error: null,
       ));
+      if (uid != null && justSignedIn && allowed) {
+        unawaited(_gateway.sendSignInWelcome(uid));
+      }
       _watchTasks();
       await _syncReminders();
     });
@@ -119,12 +122,6 @@ class NotificationCubit extends Cubit<NotificationState> {
       _watchTasks();
       await _syncReminders();
     });
-  }
-
-  Future<String?> pushToken() async {
-    final token = await _gateway.pushToken();
-    if (!isClosed) await refresh();
-    return token;
   }
 
   void _watchTasks() {
