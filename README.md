@@ -22,7 +22,7 @@ GigFire is an Android task planner for freelancers and gig workers. Keep track o
 
 ## Download from Google Play
 
-1. Request tester access from the project maintainer and privately share the email address you use for Google Play.
+1. Email [kaustubhalshi4@gmail.com](mailto:kaustubhalshi4@gmail.com?subject=GigFire%20Google%20Play%20tester%20access) to request tester access. Include the email address you use for Google Play.
 2. Once the maintainer adds your email, open the testing link they share and opt in with that Google account.
 3. Install GigFire from Google Play on your Android phone using the same account.
 
@@ -40,21 +40,3 @@ flutter run
 - [`lib/features/`](lib/features/) separates the UI and BLoC/Cubit state from domain models, repository interfaces, and data implementations.
 - [`lib/shared/`](lib/shared/) contains reusable Material 3 components.
 - [`functions/`](functions/) contains the Firebase callable function that sends the sign-in welcome notification. Firestore stores tasks and shared lists, Firebase Storage stores uploaded profile photos, and SharedPreferences stores local settings.
-
-## Checks and release builds
-
-```sh
-flutter analyze
-flutter test
-```
-
-Run `npm test` from [`functions/`](functions/) after installing its dependencies to check the welcome notification handler.
-
-Release builds use your upload keystore through `android/key.properties`. Keep the key and its passwords out of version control.
-
-```sh
-flutter build apk --release
-flutter build appbundle --release
-```
-
-The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. Upload `build/app/outputs/bundle/release/app-release.aab` to Google Play. For Google sign-in on Play-installed builds, register the Play app signing certificate’s SHA-1 in Firebase.
