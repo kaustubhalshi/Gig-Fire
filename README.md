@@ -22,8 +22,8 @@ GigFire is an Android task planner for freelancers and gig workers. Keep track o
 
 ## Download from Google Play
 
-1. Email [kaustubhalshi4@gmail.com](mailto:kaustubhalshi4@gmail.com?subject=GigFire%20Google%20Play%20tester%20access) to request tester access. Include the email address you use for Google Play.
-2. Once the maintainer adds your email, open the testing link they share and opt in with that Google account.
+1. Email [kaustubhalshi4@gmail.com](mailto:kaustubhalshi4@gmail.com?subject=GigFire%20Google%20Play%20tester%20access) for tester access. Include the email address you use for Google Play.
+2. Once your email is added, open the testing link they share and opt in with that Google account.
 3. Install GigFire from Google Play on your Android phone using the same account.
 
 ## Run locally
